@@ -86,6 +86,11 @@
                   <h3>Operate linked switches</h3>
                   <p>Approach an energy switch and press <kbd>E</kbd> to toggle its bulkhead. The switch indicator shows its door state.</p>
                 </article>
+                <article class="instruction-card">
+                  <span class="instruction-index">05 / THREAT RESPONSE</span>
+                  <h3>Avoid hostile systems</h3>
+                  <p>Stay clear of sentry scan cones, overheated anodes and active laser lanes. Impacts drain suit integrity; shielding grants brief invulnerability, and a breach returns you to the entry point.</p>
+                </article>
               </div>
               <p class="manual-note"><span>!</span> Field operations are in calibration. Further protocols will be added when the array is online.</p>
               <button class="menu-button back-button" data-back-to-menu type="button">
@@ -120,6 +125,13 @@
               <p class="eyebrow"><span class="eyebrow-mark"></span> FIELD OBSERVATION // SECTOR 01</p>
               <h2 id="play-title">Array online</h2>
               <p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move · <kbd>E</kbd> interacts · arrows rotate the linked periscope.</p>
+              <div class="suit-status">
+                <div class="suit-status-header"><span>SUIT INTEGRITY</span><strong id="player-health">100%</strong></div>
+                <div class="health-meter" id="health-meter" role="meter" aria-label="Suit integrity" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+                  <span id="health-fill"></span>
+                </div>
+              </div>
+              <p class="hazard-alert" id="hazard-alert" aria-live="polite"></p>
               <p class="periscope-hint" id="periscope-hint" aria-live="polite">Approach the Filament Core and press E to interact.</p>
               <button class="menu-button back-button" data-back-to-menu type="button">
                 <span class="button-icon" aria-hidden="true">←</span>

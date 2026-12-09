@@ -23,16 +23,23 @@ let activeScreen = "menu";
 let particlesEnabled = true;
 let reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 let animationTime = 0;
+let worldTime = 0;
 let previousFrameTime = 0;
 const PLAYER_RADIUS = 22;
 const PLAYER_SPEED = 230;
+const MAX_PLAYER_HEALTH = 100;
 const player = {
   x: WIDTH / 2,
   y: 610,
   angle: 0,
   walkPhase: 0,
   idlePhase: 0,
-  moving: false
+  moving: false,
+  health: MAX_PLAYER_HEALTH,
+  invincibilityTimer: 0,
+  damageAnimationTimer: 0,
+  damageMessageTimer: 0,
+  damageMessage: ""
 };
 const pressedKeys = new Set();
 const obstacles = [
@@ -96,6 +103,42 @@ const energySwitches = [
     color: "#b28aff"
   }
 ];
+const anodeHazards = [
+  { id: "west-anode", x: 320, y: 344, width: 48, height: 64, damage: 24, label: "ANODE // OVERHEAT" },
+  { id: "east-anode", x: 936, y: 344, width: 48, height: 64, damage: 24, label: "ANODE // OVERHEAT" }
+];
+const laserZones = [
+  { id: "west-laser", x: 64, y: 302, width: 328, height: 8, period: 5.4, activeDuration: 3.2, phase: 0, damage: 20, label: "LASER LANE // W-03" },
+  { id: "east-laser", x: 888, y: 302, width: 328, height: 8, period: 5.4, activeDuration: 3.2, phase: 2.7, damage: 20, label: "LASER LANE // E-04" }
+];
+const securitySentries = [
+  {
+    id: "west-sentry",
+    x: 248,
+    y: 262,
+    patrolPoints: [{ x: 248, y: 262 }, { x: 366, y: 262 }],
+    targetIndex: 1,
+    speed: 48,
+    radius: 14,
+    detectionRange: 180,
+    fieldOfView: Math.PI / 3,
+    heading: 0,
+    detecting: false
+  },
+  {
+    id: "east-sentry",
+    x: 1032,
+    y: 262,
+    patrolPoints: [{ x: 1032, y: 262 }, { x: 914, y: 262 }],
+    targetIndex: 1,
+    speed: 48,
+    radius: 14,
+    detectionRange: 180,
+    fieldOfView: Math.PI / 3,
+    heading: Math.PI,
+    detecting: false
+  }
+];
 const periscope = {
   x: 640,
   y: 314,
@@ -109,6 +152,10 @@ const periscope = {
 };
 const rotationKeys = new Set();
 const periscopeHint = document.getElementById("periscope-hint");
+const playerHealthLabel = document.getElementById("player-health");
+const healthMeter = document.getElementById("health-meter");
+const healthFill = document.getElementById("health-fill");
+const hazardAlert = document.getElementById("hazard-alert");
 
 document.body.classList.toggle("reduce-motion", reduceMotion);
 
@@ -351,6 +398,304 @@ function updateDoors(deltaSeconds) {
       }
     }
     door.openAmount = nextAmount;
+  }
+}
+
+function isLaserActive(zone, time) {
+  return ((time / 1000 + zone.phase) % zone.period) < zone.activeDuration;
+}
+
+function drawHazards(time) {
+  for (const zone of laserZones) {
+    const active = isLaserActive(zone, time);
+    const { x, y, width, height, label } = zone;
+    const color = active ? "#ff5975" : "#f2b85c";
+    const pulse = reduceMotion ? 0.65 : 0.42 + (Math.sin(time * 0.008) + 1) * 0.18;
+
+    context.save();
+    context.fillStyle = active ? "rgba(255, 54, 91, 0.10)" : "rgba(231, 160, 76, 0.055)";
+    context.fillRect(x, y - 10, width, height + 20);
+    context.strokeStyle = active ? "rgba(255, 94, 120, 0.55)" : "rgba(231, 177, 91, 0.34)";
+    context.setLineDash([6, 8]);
+    context.strokeRect(x, y - 8, width, height + 16);
+    context.setLineDash([]);
+
+    for (let stripeX = x + 8; stripeX < x + width - 8; stripeX += 22) {
+      context.strokeStyle = active ? "rgba(255, 99, 120, 0.30)" : "rgba(236, 190, 108, 0.18)";
+      context.lineWidth = 2;
+      context.beginPath();
+      context.moveTo(stripeX, y + height + 5);
+      context.lineTo(stripeX + 8, y + height + 13);
+      context.stroke();
+    }
+
+    context.fillStyle = "#141b2a";
+    context.strokeStyle = color;
+    context.shadowColor = color;
+    context.shadowBlur = active ? 12 : 4;
+    for (const emitterX of [x, x + width - 12]) {
+      context.beginPath();
+      context.roundRect(emitterX, y - 7, 12, height + 14, 3);
+      context.fill();
+      context.stroke();
+      context.fillStyle = color;
+      context.globalAlpha = pulse;
+      context.fillRect(emitterX + 4, y - 3, 4, height + 6);
+      context.globalAlpha = 1;
+    }
+    context.shadowBlur = 0;
+
+    context.strokeStyle = color;
+    context.shadowColor = color;
+    context.shadowBlur = active ? 18 : 3;
+    context.lineWidth = active ? 5 : 2;
+    context.globalAlpha = active ? 0.86 : 0.38;
+    context.beginPath();
+    context.moveTo(x + 12, y + height / 2);
+    context.lineTo(x + width - 12, y + height / 2);
+    context.stroke();
+    if (active) {
+      context.strokeStyle = "#ffe4ea";
+      context.shadowBlur = 9;
+      context.lineWidth = 1.5;
+      context.globalAlpha = 0.95;
+      context.beginPath();
+      context.moveTo(x + 12, y + height / 2);
+      context.lineTo(x + width - 12, y + height / 2);
+      context.stroke();
+    }
+    context.globalAlpha = 1;
+    context.shadowBlur = 0;
+    context.fillStyle = color;
+    context.font = "8px Consolas, monospace";
+    context.textAlign = "center";
+    context.fillText(`${label} // ${active ? "ACTIVE" : "DORMANT"}`, x + width / 2, y - 13);
+    context.restore();
+  }
+
+  for (const anode of anodeHazards) {
+    const { x, y, width, height, label } = anode;
+    const pulse = reduceMotion ? 0.65 : 0.42 + (Math.sin(time * 0.006 + x) + 1) * 0.2;
+    const centerX = x + width / 2;
+    const centerY = y + height / 2;
+    context.save();
+
+    context.fillStyle = "rgba(255, 104, 76, 0.055)";
+    context.fillRect(x - 9, y - 9, width + 18, height + 18);
+    context.strokeStyle = "rgba(255, 144, 96, 0.48)";
+    context.setLineDash([4, 5]);
+    context.strokeRect(x - 7, y - 7, width + 14, height + 14);
+    context.setLineDash([]);
+
+    context.fillStyle = "rgba(13, 20, 34, 0.96)";
+    context.strokeStyle = "#ffab77";
+    context.lineWidth = 1.5;
+    context.shadowColor = "#ff795f";
+    context.shadowBlur = 10;
+    context.beginPath();
+    context.roundRect(x + 11, y + 4, width - 22, height - 8, 9);
+    context.fill();
+    context.stroke();
+    context.shadowBlur = 0;
+
+    const glass = context.createLinearGradient(x + 12, y, x + width - 12, y);
+    glass.addColorStop(0, "rgba(255, 117, 91, 0.18)");
+    glass.addColorStop(0.5, `rgba(255, 196, 132, ${pulse})`);
+    glass.addColorStop(1, "rgba(255, 117, 91, 0.18)");
+    context.fillStyle = glass;
+    context.fillRect(x + 15, y + 10, width - 30, height - 20);
+    context.strokeStyle = "#ffd7a0";
+    context.globalAlpha = pulse;
+    context.lineWidth = 1;
+    context.beginPath();
+    context.moveTo(centerX, y + 12);
+    context.lineTo(centerX, y + height - 12);
+    context.stroke();
+    context.globalAlpha = 1;
+
+    context.fillStyle = "#ffcc8e";
+    context.font = "8px Consolas, monospace";
+    context.textAlign = "center";
+    context.fillText(label, centerX, y - 13);
+    context.fillStyle = "#ff775f";
+    context.font = "bold 9px Consolas, monospace";
+    context.fillText("!", centerX, centerY + 3);
+    context.restore();
+  }
+}
+
+function drawSecuritySentries() {
+  for (const sentry of securitySentries) {
+    const { x, y, heading, detectionRange, fieldOfView, detecting, radius } = sentry;
+    const coneColor = detecting ? "rgba(255, 66, 94, 0.19)" : "rgba(180, 119, 255, 0.085)";
+    const coneStroke = detecting ? "rgba(255, 91, 116, 0.62)" : "rgba(176, 132, 255, 0.25)";
+
+    context.save();
+    context.fillStyle = coneColor;
+    context.strokeStyle = coneStroke;
+    context.beginPath();
+    context.moveTo(x, y);
+    context.arc(x, y, detectionRange, heading - fieldOfView / 2, heading + fieldOfView / 2);
+    context.closePath();
+    context.fill();
+    context.stroke();
+
+    context.translate(x, y);
+    context.rotate(heading);
+    context.fillStyle = "#111b2d";
+    context.strokeStyle = detecting ? "#ff647d" : "#aa8aff";
+    context.lineWidth = 1.5;
+    context.shadowColor = detecting ? "#ff526f" : "#9c77ff";
+    context.shadowBlur = detecting ? 16 : 9;
+    context.beginPath();
+    context.roundRect(-18, -12, 36, 24, 7);
+    context.fill();
+    context.stroke();
+    context.shadowBlur = 0;
+
+    context.fillStyle = "#293b52";
+    context.fillRect(-15, -16, 8, 4);
+    context.fillRect(7, -16, 8, 4);
+    context.fillRect(-15, 12, 8, 4);
+    context.fillRect(7, 12, 8, 4);
+    context.fillStyle = detecting ? "#ff526f" : "#7ce9ee";
+    context.shadowColor = context.fillStyle;
+    context.shadowBlur = 9;
+    context.beginPath();
+    context.ellipse(6, 0, 5, 7, 0, 0, Math.PI * 2);
+    context.fill();
+    context.shadowBlur = 0;
+    context.fillStyle = "#c2d7e5";
+    context.font = "7px Consolas, monospace";
+    context.textAlign = "center";
+    context.fillText(detecting ? "ALERT" : "SENTRY", 0, -20);
+    context.restore();
+  }
+}
+
+function updateSecuritySentries(deltaSeconds) {
+  for (const sentry of securitySentries) {
+    const target = sentry.patrolPoints[sentry.targetIndex];
+    const deltaX = target.x - sentry.x;
+    const deltaY = target.y - sentry.y;
+    const distance = Math.hypot(deltaX, deltaY);
+    const travel = sentry.speed * deltaSeconds;
+
+    if (distance <= travel || distance < 0.5) {
+      sentry.x = target.x;
+      sentry.y = target.y;
+      sentry.targetIndex = (sentry.targetIndex + 1) % sentry.patrolPoints.length;
+    } else {
+      sentry.x += deltaX / distance * travel;
+      sentry.y += deltaY / distance * travel;
+    }
+
+    const nextPoint = sentry.patrolPoints[sentry.targetIndex];
+    sentry.heading = Math.atan2(nextPoint.y - sentry.y, nextPoint.x - sentry.x);
+    sentry.detecting = false;
+    if (activeScreen !== "play") {
+      continue;
+    }
+
+    const playerX = player.x - sentry.x;
+    const playerY = player.y - sentry.y;
+    const playerDistance = Math.hypot(playerX, playerY);
+    if (playerDistance > sentry.detectionRange || playerDistance === 0) {
+      continue;
+    }
+
+    const playerAngle = Math.atan2(playerY, playerX);
+    const angleDifference = Math.atan2(
+      Math.sin(playerAngle - sentry.heading),
+      Math.cos(playerAngle - sentry.heading)
+    );
+    if (Math.abs(angleDifference) > sentry.fieldOfView / 2) {
+      continue;
+    }
+
+    const directionX = playerX / playerDistance;
+    const directionY = playerY / playerDistance;
+    const blocked = getCollisionObjects().some((obstacle) => {
+      const obstructionDistance = getRayRectangleDistance(sentry.x, sentry.y, directionX, directionY, obstacle);
+      return obstructionDistance < playerDistance - PLAYER_RADIUS;
+    });
+    sentry.detecting = !blocked;
+  }
+}
+
+function updateHealthDisplay() {
+  const health = Math.max(0, Math.round(player.health));
+  playerHealthLabel.textContent = `${health}%`;
+  healthMeter.setAttribute("aria-valuenow", String(health));
+  healthFill.style.width = `${health}%`;
+  healthMeter.dataset.state = health <= 35 ? "critical" : health <= 65 ? "warning" : "stable";
+}
+
+function damagePlayer(amount, source) {
+  if (player.invincibilityTimer > 0) {
+    return;
+  }
+
+  player.health = Math.max(0, player.health - amount);
+  player.invincibilityTimer = 1.2;
+  player.damageAnimationTimer = 0.48;
+  player.damageMessageTimer = 1.7;
+  player.damageMessage = `SUIT HIT // ${source} // ${Math.round(player.health)}% INTEGRITY`;
+
+  if (player.health === 0) {
+    player.x = WIDTH / 2;
+    player.y = 610;
+    player.health = MAX_PLAYER_HEALTH;
+    player.invincibilityTimer = 2;
+    player.damageMessage = "SUIT BREACH // RETURNED TO ENTRY";
+  }
+
+  updateHealthDisplay();
+}
+
+function updateThreats(deltaSeconds) {
+  player.invincibilityTimer = Math.max(0, player.invincibilityTimer - deltaSeconds);
+  player.damageAnimationTimer = Math.max(0, player.damageAnimationTimer - deltaSeconds);
+  player.damageMessageTimer = Math.max(0, player.damageMessageTimer - deltaSeconds);
+  updateSecuritySentries(deltaSeconds);
+
+  if (activeScreen === "play" && player.invincibilityTimer <= 0) {
+    const touchingSentry = securitySentries.find((sentry) =>
+      Math.hypot(player.x - sentry.x, player.y - sentry.y) < PLAYER_RADIUS + sentry.radius
+    );
+    const touchingAnode = anodeHazards.find((anode) =>
+      circleIntersectsRect(player.x, player.y, PLAYER_RADIUS, anode)
+    );
+    const touchingLaser = laserZones.find((zone) =>
+      isLaserActive(zone, worldTime) && circleIntersectsRect(player.x, player.y, PLAYER_RADIUS, zone)
+    );
+
+    if (touchingSentry) {
+      damagePlayer(30, "SECURITY SENTRY");
+    } else if (touchingAnode) {
+      damagePlayer(touchingAnode.damage, "ANODE OVERHEAT");
+    } else if (touchingLaser) {
+      damagePlayer(touchingLaser.damage, "LASER DISCHARGE");
+    }
+  }
+
+  let alert = "";
+  if (player.damageMessageTimer > 0) {
+    alert = player.damageMessage;
+  } else if (securitySentries.some((sentry) => sentry.detecting)) {
+    alert = "SECURITY SCAN // BREAK LINE OF SIGHT";
+  } else if (anodeHazards.some((anode) =>
+    Math.hypot(player.x - (anode.x + anode.width / 2), player.y - (anode.y + anode.height / 2)) < 100
+  )) {
+    alert = "THERMAL WARNING // OVERHEATING ANODE";
+  } else if (laserZones.some((zone) =>
+    isLaserActive(zone, worldTime) &&
+    circleIntersectsRect(player.x, player.y, PLAYER_RADIUS + 42, zone)
+  )) {
+    alert = "LASER WARNING // ACTIVE LANE";
+  }
+  if (hazardAlert.textContent !== alert) {
+    hazardAlert.textContent = alert;
   }
 }
 
@@ -1150,6 +1495,24 @@ function drawPlayer() {
   context.save();
   context.translate(player.x, player.y - bob);
   context.rotate(player.angle);
+  const blinkAlpha = player.invincibilityTimer > 0
+    ? reduceMotion
+      ? 0.68
+      : Math.floor(worldTime / 100) % 2 === 0 ? 0.28 : 1
+    : 1;
+  context.globalAlpha = blinkAlpha;
+
+  if (player.damageAnimationTimer > 0) {
+    const pulse = player.damageAnimationTimer / 0.48;
+    context.strokeStyle = `rgba(255, 87, 108, ${pulse * 0.85})`;
+    context.lineWidth = 2;
+    context.shadowColor = "#ff526f";
+    context.shadowBlur = 14;
+    context.beginPath();
+    context.ellipse(0, 0, 25 + (1 - pulse) * 9, 31 + (1 - pulse) * 9, 0, 0, Math.PI * 2);
+    context.stroke();
+    context.shadowBlur = 0;
+  }
 
   // Ground shadow and halo anchor the explorer to the laboratory floor.
   context.fillStyle = "rgba(0, 0, 0, 0.48)";
@@ -1228,6 +1591,10 @@ function drawPlayer() {
 function render(time) {
   context.clearRect(0, 0, WIDTH, HEIGHT);
   drawLaboratory(time);
+  if (activeScreen === "play") {
+    drawHazards(worldTime);
+    drawSecuritySentries();
+  }
   drawPeriscope(time);
 
   if (activeScreen === "play") {
@@ -1240,11 +1607,13 @@ function gameLoop(timestamp) {
   const elapsed = previousFrameTime ? Math.min(timestamp - previousFrameTime, 50) : 0;
   previousFrameTime = timestamp;
   const deltaSeconds = elapsed / 1000;
+  worldTime += elapsed;
   if (!reduceMotion) {
     animationTime += elapsed;
   }
   updatePlayer(deltaSeconds);
   updateDoors(deltaSeconds);
+  updateThreats(deltaSeconds);
   updatePeriscope(deltaSeconds);
   render(animationTime);
   window.requestAnimationFrame(gameLoop);

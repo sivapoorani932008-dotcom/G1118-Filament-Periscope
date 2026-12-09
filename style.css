@@ -540,6 +540,64 @@ kbd {
   color: #83e9e5;
 }
 
+.suit-status {
+  display: grid;
+  gap: 5px;
+  margin: 9px 0 7px;
+}
+
+.suit-status-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #9eb4c6;
+  font: 8px Consolas, monospace;
+  letter-spacing: 0.08em;
+}
+
+.suit-status-header strong {
+  color: #8af3e9;
+  font-size: 10px;
+}
+
+.health-meter {
+  height: 5px;
+  overflow: hidden;
+  border: 1px solid rgba(123, 191, 208, 0.34);
+  background: rgba(3, 10, 20, 0.9);
+}
+
+.health-meter > span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, #41d9ce, #a5ffe9);
+  box-shadow: 0 0 9px rgba(90, 245, 220, 0.75);
+  transition: width 180ms ease, background 180ms ease;
+}
+
+.health-meter[data-state="warning"] > span {
+  background: linear-gradient(90deg, #ffae58, #ffe08a);
+  box-shadow: 0 0 9px rgba(255, 184, 82, 0.7);
+}
+
+.health-meter[data-state="critical"] > span {
+  background: linear-gradient(90deg, #f34d69, #ff9a76);
+  box-shadow: 0 0 9px rgba(255, 73, 99, 0.8);
+}
+
+.play-readout .hazard-alert {
+  margin: 5px 0;
+  color: #ff8b88;
+  font: 8px/1.45 Consolas, monospace;
+  letter-spacing: 0.035em;
+  text-shadow: 0 0 8px rgba(255, 67, 91, 0.5);
+}
+
+.play-readout .hazard-alert:empty {
+  display: none;
+}
+
 .play-readout .back-button {
   width: 100%;
   min-width: 0;
