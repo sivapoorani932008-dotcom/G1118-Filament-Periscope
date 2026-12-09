@@ -46,6 +46,19 @@ const obstacles = [
   { x: 98, y: 342, width: 106, height: 78, label: "POWER CELL", kind: "tube" },
   { x: 1076, y: 342, width: 106, height: 78, label: "POWER CELL", kind: "tube" }
 ];
+const periscope = {
+  x: 640,
+  y: 314,
+  mirrorAngle: Math.PI / 4,
+  interactionRange: 138,
+  active: false,
+  nearby: false,
+  feedback: "",
+  feedbackTimer: 0,
+  lastHint: ""
+};
+const rotationKeys = new Set();
+const periscopeHint = document.getElementById("periscope-hint");
 
 document.body.classList.toggle("reduce-motion", reduceMotion);
 
@@ -60,8 +73,13 @@ const particles = Array.from({ length: 64 }, (_, index) => ({
 }));
 
 function showScreen(name) {
+  if (activeScreen === "play" && name !== "play") {
+    periscope.active = false;
+    periscope.feedbackTimer = 0;
+  }
   activeScreen = name;
   pressedKeys.clear();
+  rotationKeys.clear();
   for (const [screenName, element] of Object.entries(screens)) {
     element.hidden = screenName !== name;
   }
@@ -376,6 +394,268 @@ function drawEquipment(time) {
   }
 }
 
+function normalizeAngle(angle) {
+  const fullTurn = Math.PI * 2;
+  return ((angle % fullTurn) + fullTurn) % fullTurn;
+}
+
+function getRayRectangleDistance(originX, originY, directionX, directionY, rectangle) {
+  let near = -Infinity;
+  let far = Infinity;
+
+  for (const [origin, direction, minimum, maximum] of [
+    [originX, directionX, rectangle.x, rectangle.x + rectangle.width],
+    [originY, directionY, rectangle.y, rectangle.y + rectangle.height]
+  ]) {
+    if (Math.abs(direction) < 0.000001) {
+      if (origin < minimum || origin > maximum) {
+        return Infinity;
+      }
+      continue;
+    }
+
+    const first = (minimum - origin) / direction;
+    const second = (maximum - origin) / direction;
+    near = Math.max(near, Math.min(first, second));
+    far = Math.min(far, Math.max(first, second));
+  }
+
+  if (far < Math.max(near, 0)) {
+    return Infinity;
+  }
+  const distance = near >= 0 ? near : far;
+  return distance > 0 ? distance : Infinity;
+}
+
+function getBeamEndpoint(angle) {
+  const directionX = Math.cos(angle);
+  const directionY = Math.sin(angle);
+  let distance = 900;
+  const wallInset = ROOM_WALL + 2;
+
+  if (directionX > 0) {
+    distance = Math.min(distance, (WIDTH - wallInset - periscope.x) / directionX);
+  } else if (directionX < 0) {
+    distance = Math.min(distance, (wallInset - periscope.x) / directionX);
+  }
+  if (directionY > 0) {
+    distance = Math.min(distance, (HEIGHT - wallInset - periscope.y) / directionY);
+  } else if (directionY < 0) {
+    distance = Math.min(distance, (wallInset - periscope.y) / directionY);
+  }
+
+  for (const obstacle of obstacles) {
+    if (obstacle.kind === "core") {
+      continue;
+    }
+    distance = Math.min(
+      distance,
+      getRayRectangleDistance(periscope.x, periscope.y, directionX, directionY, obstacle)
+    );
+  }
+
+  return {
+    x: periscope.x + directionX * distance,
+    y: periscope.y + directionY * distance
+  };
+}
+
+function drawEnergyBeam(startX, startY, endX, endY, time) {
+  const gradient = context.createLinearGradient(startX, startY, endX, endY);
+  gradient.addColorStop(0, "rgba(186, 255, 250, 0.98)");
+  gradient.addColorStop(0.25, "rgba(92, 228, 245, 0.88)");
+  gradient.addColorStop(1, "rgba(90, 153, 255, 0.2)");
+
+  context.save();
+  context.lineCap = "round";
+  context.strokeStyle = "rgba(76, 195, 255, 0.22)";
+  context.lineWidth = 12;
+  context.shadowColor = "#63deff";
+  context.shadowBlur = 22;
+  context.beginPath();
+  context.moveTo(startX, startY);
+  context.lineTo(endX, endY);
+  context.stroke();
+
+  context.strokeStyle = gradient;
+  context.lineWidth = 4;
+  context.shadowBlur = 12;
+  context.beginPath();
+  context.moveTo(startX, startY);
+  context.lineTo(endX, endY);
+  context.stroke();
+  context.shadowBlur = 0;
+
+  const pulse = reduceMotion ? 0.5 : (time * 0.00032) % 1;
+  context.fillStyle = "#e7ffff";
+  context.shadowColor = "#6feaff";
+  context.shadowBlur = 16;
+  context.beginPath();
+  context.arc(
+    startX + (endX - startX) * pulse,
+    startY + (endY - startY) * pulse,
+    3.5,
+    0,
+    Math.PI * 2
+  );
+  context.fill();
+  context.restore();
+}
+
+function drawPeriscope(time) {
+  const outputAngle = normalizeAngle(periscope.mirrorAngle * 2);
+
+  if (periscope.active) {
+    const beamEnd = getBeamEndpoint(outputAngle);
+    drawEnergyBeam(periscope.x - 76, periscope.y, periscope.x, periscope.y, time);
+    drawEnergyBeam(periscope.x, periscope.y, beamEnd.x, beamEnd.y, time);
+  }
+
+  context.save();
+  context.translate(periscope.x, periscope.y);
+  context.fillStyle = "rgba(5, 13, 26, 0.94)";
+  context.strokeStyle = periscope.active ? "#77f4ed" : "rgba(100, 177, 205, 0.78)";
+  context.lineWidth = 2;
+  context.shadowColor = periscope.active ? "#56e9ff" : "#4e9dc7";
+  context.shadowBlur = periscope.active ? 18 : 8;
+  context.beginPath();
+  context.arc(0, 0, 35, 0, Math.PI * 2);
+  context.fill();
+  context.stroke();
+  context.shadowBlur = 0;
+
+  context.strokeStyle = "rgba(119, 205, 225, 0.64)";
+  context.lineWidth = 1;
+  context.beginPath();
+  context.arc(0, 0, 28, 0, Math.PI * 2);
+  context.stroke();
+
+  // The prism's mirrored face follows the input angle; the beam reflects by twice that angle.
+  context.rotate(periscope.mirrorAngle);
+  const prism = context.createLinearGradient(-18, -8, 18, 8);
+  prism.addColorStop(0, "#4286b7");
+  prism.addColorStop(0.5, "#b8ffff");
+  prism.addColorStop(1, "#8f72db");
+  context.fillStyle = prism;
+  context.strokeStyle = "#d5ffff";
+  context.lineWidth = 1.5;
+  context.shadowColor = "#6feaff";
+  context.shadowBlur = periscope.active ? 16 : 8;
+  context.beginPath();
+  context.moveTo(-19, 0);
+  context.lineTo(-7, -8);
+  context.lineTo(19, 0);
+  context.lineTo(7, 8);
+  context.closePath();
+  context.fill();
+  context.stroke();
+  context.restore();
+
+  // Fixed emitter housing feeds the rotating prism from the west conduit.
+  context.fillStyle = "#0a192b";
+  context.strokeStyle = "rgba(102, 213, 237, 0.8)";
+  context.lineWidth = 1.5;
+  context.beginPath();
+  context.roundRect(periscope.x - 88, periscope.y - 13, 22, 26, 4);
+  context.fill();
+  context.stroke();
+  context.fillStyle = periscope.active ? "#c8ffff" : "#4e9bb7";
+  context.shadowColor = "#55dfff";
+  context.shadowBlur = periscope.active ? 14 : 5;
+  context.fillRect(periscope.x - 70, periscope.y - 4, 7, 8);
+  context.shadowBlur = 0;
+
+  if (activeScreen === "play" && (periscope.nearby || periscope.active)) {
+    const label = periscope.active ? "LINK ACTIVE // ARROWS ROTATE" : "E // ENGAGE PERISCOPE";
+    context.font = "10px Consolas, monospace";
+    const labelWidth = context.measureText(label).width + 22;
+    const labelX = periscope.x - labelWidth / 2;
+    const labelY = periscope.y - 57;
+    context.fillStyle = "rgba(5, 14, 27, 0.94)";
+    context.strokeStyle = periscope.active ? "rgba(109, 245, 236, 0.85)" : "rgba(100, 196, 224, 0.58)";
+    context.beginPath();
+    context.roundRect(labelX, labelY, labelWidth, 24, 5);
+    context.fill();
+    context.stroke();
+    context.fillStyle = periscope.active ? "#91fff3" : "#c2e9f4";
+    context.textAlign = "center";
+    context.fillText(label, periscope.x, labelY + 16);
+  }
+
+  if (periscope.active && activeScreen === "play") {
+    const mirrorDegrees = Math.round(normalizeAngle(periscope.mirrorAngle) * 180 / Math.PI);
+    const beamDegrees = Math.round(outputAngle * 180 / Math.PI);
+    const panelX = 28;
+    context.fillStyle = "rgba(5, 13, 28, 0.9)";
+    context.strokeStyle = "rgba(111, 226, 238, 0.42)";
+    context.beginPath();
+    context.roundRect(panelX, 52, 280, 62, 6);
+    context.fill();
+    context.stroke();
+    context.fillStyle = "#85f2ed";
+    context.font = "10px Consolas, monospace";
+    context.textAlign = "left";
+    context.fillText("PERISCOPE // ACTIVE", panelX + 14, 74);
+    context.fillStyle = "#d3eaf4";
+    context.fillText(`MIRROR ${mirrorDegrees}°   BEAM ${beamDegrees}°`, panelX + 14, 96);
+  }
+
+  if (periscope.feedbackTimer > 0 && activeScreen === "play") {
+    context.fillStyle = "rgba(205, 231, 242, 0.92)";
+    context.font = "11px Consolas, monospace";
+    context.textAlign = "center";
+    context.fillText(periscope.feedback, WIDTH / 2, HEIGHT - 44);
+  }
+}
+
+function setPeriscopeHint(message) {
+  if (periscopeHint && message !== periscope.lastHint) {
+    periscopeHint.textContent = message;
+    periscope.lastHint = message;
+  }
+}
+
+function updatePeriscope(deltaSeconds) {
+  periscope.nearby = Math.hypot(player.x - periscope.x, player.y - periscope.y) <= periscope.interactionRange;
+  if (periscope.nearby && periscope.feedback.startsWith("OUT OF RANGE")) {
+    periscope.feedbackTimer = 0;
+  }
+  if (periscope.active) {
+    const rotationDirection =
+      Number(rotationKeys.has("ArrowRight")) - Number(rotationKeys.has("ArrowLeft"));
+    periscope.mirrorAngle = normalizeAngle(periscope.mirrorAngle + rotationDirection * 1.8 * deltaSeconds);
+  }
+
+  if (periscope.feedbackTimer > 0) {
+    periscope.feedbackTimer = Math.max(0, periscope.feedbackTimer - deltaSeconds);
+  }
+
+  if (periscope.feedbackTimer > 0) {
+    setPeriscopeHint(periscope.feedback);
+  } else if (periscope.active) {
+    setPeriscopeHint("PERISCOPE ACTIVE — hold left/right arrows to rotate; press E to disengage.");
+  } else if (periscope.nearby) {
+    setPeriscopeHint("In range — press E to engage the periscope. Press E again to disengage.");
+  } else {
+    setPeriscopeHint("Approach the Filament Core and press E to interact.");
+  }
+}
+
+function interactWithPeriscope() {
+  if (periscope.active) {
+    periscope.active = false;
+    rotationKeys.clear();
+    periscope.feedback = "PERISCOPE DISENGAGED";
+  } else if (periscope.nearby) {
+    periscope.active = true;
+    periscope.feedback = "PERISCOPE LINK ESTABLISHED";
+  } else {
+    periscope.feedback = "OUT OF RANGE // APPROACH THE FILAMENT CORE";
+  }
+  periscope.feedbackTimer = 2;
+  setPeriscopeHint(periscope.feedback);
+}
+
 function isPositionAvailable(x, y) {
   const insideRoom =
     x >= ROOM_WALL + PLAYER_RADIUS &&
@@ -403,7 +683,9 @@ function updatePlayer(deltaSeconds) {
   }
 
   const keyDown = (...keys) => keys.some((key) => pressedKeys.has(key));
-  let directionX = Number(keyDown("ArrowRight", "d")) - Number(keyDown("ArrowLeft", "a"));
+  const left = keyDown("a") || (!periscope.active && keyDown("ArrowLeft"));
+  const right = keyDown("d") || (!periscope.active && keyDown("ArrowRight"));
+  let directionX = Number(right) - Number(left);
   let directionY = Number(keyDown("ArrowDown", "s")) - Number(keyDown("ArrowUp", "w"));
   const magnitude = Math.hypot(directionX, directionY);
 
@@ -543,6 +825,7 @@ function drawPlayer() {
 function render(time) {
   context.clearRect(0, 0, WIDTH, HEIGHT);
   drawLaboratory(time);
+  drawPeriscope(time);
 
   if (activeScreen === "play") {
     drawPlayer();
@@ -558,6 +841,7 @@ function gameLoop(timestamp) {
     animationTime += elapsed;
   }
   updatePlayer(deltaSeconds);
+  updatePeriscope(deltaSeconds);
   render(animationTime);
   window.requestAnimationFrame(gameLoop);
 }
@@ -581,7 +865,7 @@ motionSetting.addEventListener("change", (event) => {
   document.body.classList.toggle("reduce-motion", reduceMotion);
 });
 
-// Hold movement keys for continuous motion; blur and screen changes clear stale input.
+// E toggles nearby interaction; arrows rotate while linked, and held movement keys remain smooth.
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && activeScreen !== "menu") {
     showScreen("menu");
@@ -598,6 +882,22 @@ document.addEventListener("keydown", (event) => {
   }
 
   const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+  if (key === "e") {
+    event.preventDefault();
+    if (!event.repeat) {
+      pressedKeys.delete("ArrowLeft");
+      pressedKeys.delete("ArrowRight");
+      interactWithPeriscope();
+    }
+    return;
+  }
+
+  if (periscope.active && (key === "ArrowLeft" || key === "ArrowRight")) {
+    rotationKeys.add(key);
+    event.preventDefault();
+    return;
+  }
+
   if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "w", "a", "s", "d"].includes(key)) {
     pressedKeys.add(key);
     event.preventDefault();
@@ -605,8 +905,13 @@ document.addEventListener("keydown", (event) => {
 });
 
 document.addEventListener("keyup", (event) => {
-  pressedKeys.delete(event.key.length === 1 ? event.key.toLowerCase() : event.key);
+  const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+  pressedKeys.delete(key);
+  rotationKeys.delete(key);
 });
 
-window.addEventListener("blur", () => pressedKeys.clear());
+window.addEventListener("blur", () => {
+  pressedKeys.clear();
+  rotationKeys.clear();
+});
 window.requestAnimationFrame(gameLoop);
