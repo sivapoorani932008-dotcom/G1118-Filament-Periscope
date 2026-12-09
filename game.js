@@ -431,82 +431,201 @@ function getBeamEndpoint(angle) {
   const directionX = Math.cos(angle);
   const directionY = Math.sin(angle);
   let distance = 900;
+  let hitType = "range";
+  let hitObject = null;
   const wallInset = ROOM_WALL + 2;
 
+  const recordHit = (hitDistance, type, object = null) => {
+    if (hitDistance >= 0 && hitDistance < distance) {
+      distance = hitDistance;
+      hitType = type;
+      hitObject = object;
+    }
+  };
+
   if (directionX > 0) {
-    distance = Math.min(distance, (WIDTH - wallInset - periscope.x) / directionX);
+    recordHit((WIDTH - wallInset - periscope.x) / directionX, "wall");
   } else if (directionX < 0) {
-    distance = Math.min(distance, (wallInset - periscope.x) / directionX);
+    recordHit((wallInset - periscope.x) / directionX, "wall");
   }
   if (directionY > 0) {
-    distance = Math.min(distance, (HEIGHT - wallInset - periscope.y) / directionY);
+    recordHit((HEIGHT - wallInset - periscope.y) / directionY, "wall");
   } else if (directionY < 0) {
-    distance = Math.min(distance, (wallInset - periscope.y) / directionY);
+    recordHit((wallInset - periscope.y) / directionY, "wall");
   }
 
   for (const obstacle of obstacles) {
     if (obstacle.kind === "core") {
       continue;
     }
-    distance = Math.min(
-      distance,
-      getRayRectangleDistance(periscope.x, periscope.y, directionX, directionY, obstacle)
+    recordHit(
+      getRayRectangleDistance(periscope.x, periscope.y, directionX, directionY, obstacle),
+      "equipment",
+      obstacle
     );
   }
 
   return {
     x: periscope.x + directionX * distance,
-    y: periscope.y + directionY * distance
+    y: periscope.y + directionY * distance,
+    hitType,
+    hitObject
   };
+}
+
+function drawBeamParticles(startX, startY, endX, endY, time) {
+  const distanceX = endX - startX;
+  const distanceY = endY - startY;
+  const length = Math.hypot(distanceX, distanceY);
+  if (length < 1) {
+    return;
+  }
+  const directionX = distanceX / length;
+  const directionY = distanceY / length;
+  const perpendicularX = -directionY;
+  const perpendicularY = directionX;
+
+  context.save();
+  for (let index = 0; index < 6; index += 1) {
+    const progress = reduceMotion
+      ? (index + 0.5) / 6
+      : (time * (0.00018 + index * 0.000012) + index * 0.173) % 1;
+    const x = startX + distanceX * progress;
+    const y = startY + distanceY * progress;
+    const radius = index % 2 === 0 ? 1.8 : 1.15;
+
+    context.fillStyle = index % 3 === 0 ? "#f5ffff" : "rgba(134, 241, 255, 0.9)";
+    context.shadowColor = "#6ae9ff";
+    context.shadowBlur = 7;
+    context.beginPath();
+    context.arc(x, y, radius, 0, Math.PI * 2);
+    context.fill();
+
+    if (index % 2 === 0) {
+      const sparkLength = 4 + (index % 3) * 2;
+      const drift = reduceMotion ? 0 : Math.sin(time * 0.006 + index * 2.4) * 2.5;
+      context.strokeStyle = "rgba(211, 253, 255, 0.85)";
+      context.lineWidth = 1;
+      context.beginPath();
+      context.moveTo(
+        x - directionX * sparkLength - perpendicularX * drift,
+        y - directionY * sparkLength - perpendicularY * drift
+      );
+      context.lineTo(
+        x + directionX * 2 + perpendicularX * drift,
+        y + directionY * 2 + perpendicularY * drift
+      );
+      context.stroke();
+    }
+  }
+  context.restore();
 }
 
 function drawEnergyBeam(startX, startY, endX, endY, time) {
   const gradient = context.createLinearGradient(startX, startY, endX, endY);
-  gradient.addColorStop(0, "rgba(186, 255, 250, 0.98)");
-  gradient.addColorStop(0.25, "rgba(92, 228, 245, 0.88)");
-  gradient.addColorStop(1, "rgba(90, 153, 255, 0.2)");
+  gradient.addColorStop(0, "#f5ffff");
+  gradient.addColorStop(0.18, "#c8fbff");
+  gradient.addColorStop(0.62, "#71e8ff");
+  gradient.addColorStop(1, "rgba(88, 160, 255, 0.72)");
 
   context.save();
+  context.globalCompositeOperation = "lighter";
   context.lineCap = "round";
-  context.strokeStyle = "rgba(76, 195, 255, 0.22)";
-  context.lineWidth = 12;
-  context.shadowColor = "#63deff";
-  context.shadowBlur = 22;
+  context.strokeStyle = "rgba(43, 178, 255, 0.13)";
+  context.lineWidth = 20;
+  context.shadowColor = "#38cfff";
+  context.shadowBlur = 30;
+  context.beginPath();
+  context.moveTo(startX, startY);
+  context.lineTo(endX, endY);
+  context.stroke();
+
+  context.strokeStyle = "rgba(69, 220, 255, 0.34)";
+  context.lineWidth = 8;
+  context.shadowBlur = 17;
   context.beginPath();
   context.moveTo(startX, startY);
   context.lineTo(endX, endY);
   context.stroke();
 
   context.strokeStyle = gradient;
-  context.lineWidth = 4;
-  context.shadowBlur = 12;
+  context.lineWidth = 3;
+  context.shadowColor = "#e8ffff";
+  context.shadowBlur = 6;
   context.beginPath();
   context.moveTo(startX, startY);
   context.lineTo(endX, endY);
   context.stroke();
-  context.shadowBlur = 0;
+  context.restore();
 
-  const pulse = reduceMotion ? 0.5 : (time * 0.00032) % 1;
-  context.fillStyle = "#e7ffff";
-  context.shadowColor = "#6feaff";
-  context.shadowBlur = 16;
+  drawBeamParticles(startX, startY, endX, endY, time);
+}
+
+function drawBeamImpact(x, y, time, hitType) {
+  const pulse = reduceMotion ? 0.5 : (time * 0.004) % 1;
+  const radius = 4 + pulse * 8;
+  const color = hitType === "wall" ? "#a4efff" : "#c3ffff";
+
+  context.save();
+  context.globalCompositeOperation = "lighter";
+  const impactGlow = context.createRadialGradient(x, y, 1, x, y, 18);
+  impactGlow.addColorStop(0, "rgba(242, 255, 255, 0.92)");
+  impactGlow.addColorStop(0.24, "rgba(96, 226, 255, 0.65)");
+  impactGlow.addColorStop(1, "rgba(45, 154, 255, 0)");
+  context.fillStyle = impactGlow;
   context.beginPath();
-  context.arc(
-    startX + (endX - startX) * pulse,
-    startY + (endY - startY) * pulse,
-    3.5,
-    0,
-    Math.PI * 2
-  );
+  context.arc(x, y, 18, 0, Math.PI * 2);
   context.fill();
+
+  context.strokeStyle = color;
+  context.globalAlpha = 0.72 * (1 - pulse * 0.25);
+  context.lineWidth = 1.4;
+  context.beginPath();
+  context.arc(x, y, radius, 0, Math.PI * 2);
+  context.stroke();
+
+  for (let index = 0; index < 8; index += 1) {
+    const angle = index * Math.PI / 4 + (reduceMotion ? 0 : time * 0.0015);
+    const innerRadius = 5 + pulse * 3;
+    const outerRadius = innerRadius + 4 + (index % 3);
+    context.strokeStyle = index % 2 === 0 ? "#efffff" : "#72e6ff";
+    context.lineWidth = 1.3;
+    context.beginPath();
+    context.moveTo(x + Math.cos(angle) * innerRadius, y + Math.sin(angle) * innerRadius);
+    context.lineTo(x + Math.cos(angle) * outerRadius, y + Math.sin(angle) * outerRadius);
+    context.stroke();
+  }
+  context.restore();
+}
+
+function drawMirrorImpact(time) {
+  const pulse = reduceMotion ? 0.5 : (time * 0.006) % 1;
+  context.save();
+  context.globalCompositeOperation = "lighter";
+  context.fillStyle = "#f4ffff";
+  context.shadowColor = "#83f3ff";
+  context.shadowBlur = 18;
+  context.beginPath();
+  context.arc(periscope.x, periscope.y, 3 + pulse * 2, 0, Math.PI * 2);
+  context.fill();
+  for (let index = 0; index < 4; index += 1) {
+    const angle = index * Math.PI / 2 + (reduceMotion ? 0 : time * 0.003);
+    context.strokeStyle = "rgba(199, 255, 255, 0.9)";
+    context.lineWidth = 1.2;
+    context.beginPath();
+    context.moveTo(periscope.x + Math.cos(angle) * 8, periscope.y + Math.sin(angle) * 8);
+    context.lineTo(periscope.x + Math.cos(angle) * (12 + pulse * 3), periscope.y + Math.sin(angle) * (12 + pulse * 3));
+    context.stroke();
+  }
   context.restore();
 }
 
 function drawPeriscope(time) {
   const outputAngle = normalizeAngle(periscope.mirrorAngle * 2);
+  let beamEnd = null;
 
   if (periscope.active) {
-    const beamEnd = getBeamEndpoint(outputAngle);
+    beamEnd = getBeamEndpoint(outputAngle);
     drawEnergyBeam(periscope.x - 76, periscope.y, periscope.x, periscope.y, time);
     drawEnergyBeam(periscope.x, periscope.y, beamEnd.x, beamEnd.y, time);
   }
@@ -565,6 +684,13 @@ function drawPeriscope(time) {
   context.fillRect(periscope.x - 70, periscope.y - 4, 7, 8);
   context.shadowBlur = 0;
 
+  if (periscope.active) {
+    drawMirrorImpact(time);
+    if (beamEnd.hitType !== "range") {
+      drawBeamImpact(beamEnd.x, beamEnd.y, time, beamEnd.hitType);
+    }
+  }
+
   if (activeScreen === "play" && (periscope.nearby || periscope.active)) {
     const label = periscope.active ? "LINK ACTIVE // ARROWS ROTATE" : "E // ENGAGE PERISCOPE";
     context.font = "10px Consolas, monospace";
@@ -585,11 +711,12 @@ function drawPeriscope(time) {
   if (periscope.active && activeScreen === "play") {
     const mirrorDegrees = Math.round(normalizeAngle(periscope.mirrorAngle) * 180 / Math.PI);
     const beamDegrees = Math.round(outputAngle * 180 / Math.PI);
+    const contact = beamEnd.hitObject ? beamEnd.hitObject.label : beamEnd.hitType.toUpperCase();
     const panelX = 28;
     context.fillStyle = "rgba(5, 13, 28, 0.9)";
     context.strokeStyle = "rgba(111, 226, 238, 0.42)";
     context.beginPath();
-    context.roundRect(panelX, 52, 280, 62, 6);
+    context.roundRect(panelX, 52, 280, 78, 6);
     context.fill();
     context.stroke();
     context.fillStyle = "#85f2ed";
@@ -598,6 +725,8 @@ function drawPeriscope(time) {
     context.fillText("PERISCOPE // ACTIVE", panelX + 14, 74);
     context.fillStyle = "#d3eaf4";
     context.fillText(`MIRROR ${mirrorDegrees}°   BEAM ${beamDegrees}°`, panelX + 14, 96);
+    context.fillStyle = "#a9eaff";
+    context.fillText(`CONTACT // ${contact}`, panelX + 14, 116);
   }
 
   if (periscope.feedbackTimer > 0 && activeScreen === "play") {
