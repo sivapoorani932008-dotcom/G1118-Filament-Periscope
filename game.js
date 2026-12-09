@@ -8,11 +8,13 @@ const menuScreen = document.getElementById("menu-screen");
 const instructionsScreen = document.getElementById("instructions-screen");
 const settingsScreen = document.getElementById("settings-screen");
 const playScreen = document.getElementById("play-screen");
+const levelCompleteScreen = document.getElementById("level-complete-screen");
 const screens = {
   menu: menuScreen,
   instructions: instructionsScreen,
   settings: settingsScreen,
-  play: playScreen
+  play: playScreen,
+  completed: levelCompleteScreen
 };
 
 if (!context) {
@@ -79,8 +81,22 @@ const doors = [
     slideY: 0,
     openAmount: 0,
     targetOpen: false
+  },
+  {
+    id: "training-exit",
+    label: "TRAINING EXIT",
+    linkId: "X-01",
+    x: 1212,
+    y: ROOM_WALL,
+    width: 34,
+    height: HEIGHT - ROOM_WALL * 2,
+    slideX: 72,
+    slideY: 0,
+    openAmount: 0,
+    targetOpen: false
   }
 ];
+const trainingExitDoor = doors.find((door) => door.id === "training-exit");
 const energySwitches = [
   {
     id: "west-switch",
@@ -103,6 +119,27 @@ const energySwitches = [
     color: "#b28aff"
   }
 ];
+const trainingReceiver = {
+  id: "receiver-r01",
+  label: "RECEIVER // R-01",
+  x: 796,
+  y: 293,
+  width: 24,
+  height: 42,
+  charge: 0,
+  chargeTime: 1.1,
+  illuminated: false,
+  charged: false,
+  kind: "receiver"
+};
+const trainingLevel = {
+  spawnX: WIDTH / 2,
+  spawnY: 610,
+  exitX: 1190,
+  exitY: 360,
+  exitRange: 34,
+  completed: false
+};
 const anodeHazards = [
   { id: "west-anode", x: 320, y: 344, width: 48, height: 64, damage: 24, label: "ANODE // OVERHEAT" },
   { id: "east-anode", x: 936, y: 344, width: 48, height: 64, damage: 24, label: "ANODE // OVERHEAT" }
@@ -156,6 +193,7 @@ const playerHealthLabel = document.getElementById("player-health");
 const healthMeter = document.getElementById("health-meter");
 const healthFill = document.getElementById("health-fill");
 const hazardAlert = document.getElementById("hazard-alert");
+const levelObjective = document.getElementById("level-objective");
 
 document.body.classList.toggle("reduce-motion", reduceMotion);
 
@@ -205,6 +243,7 @@ function drawLaboratory(time) {
   drawEquipment(time);
   drawDoors(time);
   drawEnergySwitches(time);
+  drawTrainingExitMarker(time);
 }
 
 function getDoorPanelRect(door, openAmount = door.openAmount) {
@@ -295,11 +334,19 @@ function drawDoors(time) {
     const doorStatus = door.targetOpen
       ? door.openAmount >= 0.97 ? "OPEN" : "OPENING"
       : door.openAmount <= 0.03 ? "SEALED" : "CLOSING";
-    context.fillText(
-      `${door.label} // ${door.linkId} // ${doorStatus}`,
-      door.x + door.width / 2,
-      door.y - 13
-    );
+    if (door.id === "training-exit") {
+      context.save();
+      context.translate(panel.x + panel.width / 2, panel.y + panel.height / 2);
+      context.rotate(-Math.PI / 2);
+      context.fillText(`${door.label} // ${door.linkId} // ${doorStatus}`, 0, 0);
+      context.restore();
+    } else {
+      context.fillText(
+        `${door.label} // ${door.linkId} // ${doorStatus}`,
+        door.x + door.width / 2,
+        door.y - 13
+      );
+    }
   }
 }
 
@@ -383,6 +430,82 @@ function drawEnergySwitches(time) {
       context.fillText(prompt, x, y - 43);
     }
   }
+}
+
+function drawTrainingExitMarker(time) {
+  const isOpen = trainingExitDoor.openAmount >= 0.97;
+  const color = isOpen ? "#7df6e4" : "#ffad78";
+  const pulse = reduceMotion ? 0.65 : 0.48 + (Math.sin(time * 0.006) + 1) * 0.2;
+
+  context.save();
+  context.strokeStyle = color;
+  context.fillStyle = isOpen ? "rgba(70, 235, 206, 0.12)" : "rgba(255, 142, 93, 0.1)";
+  context.shadowColor = color;
+  context.shadowBlur = 12;
+  context.lineWidth = 2;
+  context.beginPath();
+  context.arc(trainingLevel.exitX, trainingLevel.exitY, 17, 0, Math.PI * 2);
+  context.fill();
+  context.stroke();
+  context.globalAlpha = pulse;
+  context.beginPath();
+  context.arc(trainingLevel.exitX, trainingLevel.exitY, 24, 0, Math.PI * 2);
+  context.stroke();
+  context.globalAlpha = 1;
+  context.shadowBlur = 0;
+  context.fillStyle = color;
+  context.font = "8px Consolas, monospace";
+  context.textAlign = "center";
+  context.fillText(`EXIT // ${isOpen ? "OPEN" : "SEALED"}`, trainingLevel.exitX, trainingLevel.exitY + 36);
+  context.restore();
+}
+
+function drawTrainingReceiver(time) {
+  const receiver = trainingReceiver;
+  const centerX = receiver.x + receiver.width / 2;
+  const centerY = receiver.y + receiver.height / 2;
+  const lit = receiver.illuminated || receiver.charged;
+  const color = receiver.charged ? "#83ffe4" : lit ? "#e5ffff" : "#65d9ee";
+  const charge = Math.min(1, receiver.charge / receiver.chargeTime);
+
+  context.save();
+  context.fillStyle = "rgba(5, 14, 28, 0.96)";
+  context.strokeStyle = color;
+  context.lineWidth = 1.5;
+  context.shadowColor = color;
+  context.shadowBlur = lit ? 16 : 6;
+  context.beginPath();
+  context.roundRect(receiver.x, receiver.y, receiver.width, receiver.height, 5);
+  context.fill();
+  context.stroke();
+  context.shadowBlur = 0;
+
+  context.fillStyle = lit ? "rgba(134, 255, 231, 0.9)" : "rgba(62, 115, 145, 0.9)";
+  context.beginPath();
+  context.arc(centerX, centerY, 5 + (lit && !reduceMotion ? Math.sin(time * 0.01) * 1.5 : 0), 0, Math.PI * 2);
+  context.fill();
+  context.strokeStyle = "rgba(180, 236, 247, 0.75)";
+  context.lineWidth = 1;
+  context.beginPath();
+  context.arc(centerX, centerY, 9, 0, Math.PI * 2);
+  context.stroke();
+
+  context.fillStyle = "rgba(4, 10, 20, 0.96)";
+  context.fillRect(receiver.x - 3, receiver.y + receiver.height + 4, receiver.width + 6, 4);
+  context.fillStyle = receiver.charged ? "#83ffe4" : "#5cecff";
+  context.fillRect(receiver.x - 3, receiver.y + receiver.height + 4, (receiver.width + 6) * charge, 4);
+  context.fillStyle = color;
+  context.font = "8px Consolas, monospace";
+  context.textAlign = "center";
+  context.fillText(receiver.label, centerX, receiver.y - 9);
+  context.fillStyle = "#b9dbe8";
+  context.font = "7px Consolas, monospace";
+  context.fillText(
+    receiver.charged ? "CHARGED" : lit ? "CHARGING" : "STANDBY",
+    centerX,
+    receiver.y + receiver.height + 18
+  );
+  context.restore();
 }
 
 function updateDoors(deltaSeconds) {
@@ -1055,6 +1178,11 @@ function getBeamEndpoint(angle) {
       obstacle
     );
   }
+  recordHit(
+    getRayRectangleDistance(periscope.x, periscope.y, directionX, directionY, trainingReceiver),
+    "receiver",
+    trainingReceiver
+  );
 
   return {
     x: periscope.x + directionX * distance,
@@ -1369,6 +1497,52 @@ function updatePeriscope(deltaSeconds) {
   }
 }
 
+function updateTrainingLevel(deltaSeconds) {
+  if (activeScreen !== "play" || trainingLevel.completed) {
+    return;
+  }
+
+  const beamEnd = periscope.active
+    ? getBeamEndpoint(normalizeAngle(periscope.mirrorAngle * 2))
+    : null;
+  trainingReceiver.illuminated = Boolean(beamEnd && beamEnd.hitObject === trainingReceiver);
+
+  if (!trainingReceiver.charged) {
+    trainingReceiver.charge = trainingReceiver.illuminated
+      ? Math.min(trainingReceiver.chargeTime, trainingReceiver.charge + deltaSeconds)
+      : Math.max(0, trainingReceiver.charge - deltaSeconds * 0.8);
+
+    if (trainingReceiver.charge >= trainingReceiver.chargeTime) {
+      trainingReceiver.charged = true;
+      periscope.feedback = "RECEIVER R-01 CHARGED // EAST GATE READY";
+      periscope.feedbackTimer = 2;
+      setPeriscopeHint(periscope.feedback);
+    }
+  }
+
+  const eastSwitch = energySwitches.find((energySwitch) => energySwitch.id === "east-switch");
+  trainingExitDoor.targetOpen = trainingReceiver.charged && eastSwitch.active;
+
+  let objective;
+  if (!trainingReceiver.charged) {
+    objective = "1/3 // Align the periscope beam to Receiver R-01.";
+  } else if (!eastSwitch.active) {
+    objective = "2/3 // Reach the EAST GATE switch and press E.";
+  } else {
+    objective = "3/3 // Reach the glowing EXIT marker at the east wall.";
+  }
+  if (levelObjective.textContent !== objective) {
+    levelObjective.textContent = objective;
+  }
+
+  const atExit = Math.hypot(player.x - trainingLevel.exitX, player.y - trainingLevel.exitY) <=
+    trainingLevel.exitRange;
+  if (trainingExitDoor.openAmount >= 0.97 && atExit) {
+    trainingLevel.completed = true;
+    showScreen("completed");
+  }
+}
+
 function interactWithPeriscope() {
   if (periscope.active) {
     periscope.active = false;
@@ -1388,7 +1562,13 @@ function interactWithSwitch(energySwitch) {
   const door = getDoorForSwitch(energySwitch);
   energySwitch.active = !energySwitch.active;
   door.targetOpen = energySwitch.active;
-  periscope.feedback = `${energySwitch.label} ${energySwitch.active ? "ONLINE // DOOR OPENING" : "OFFLINE // DOOR CLOSING"}`;
+  if (energySwitch.id === "east-switch" && energySwitch.active && !trainingReceiver.charged) {
+    periscope.feedback = "EAST GATE ONLINE // CHARGE RECEIVER TO UNLOCK EXIT";
+  } else if (energySwitch.id === "east-switch" && energySwitch.active) {
+    periscope.feedback = "EAST GATE ONLINE // TRAINING EXIT OPENING";
+  } else {
+    periscope.feedback = `${energySwitch.label} ${energySwitch.active ? "ONLINE // DOOR OPENING" : "OFFLINE // DOOR CLOSING"}`;
+  }
   periscope.feedbackTimer = 2;
   setPeriscopeHint(periscope.feedback);
 }
@@ -1594,6 +1774,7 @@ function render(time) {
   if (activeScreen === "play") {
     drawHazards(worldTime);
     drawSecuritySentries();
+    drawTrainingReceiver(time);
   }
   drawPeriscope(time);
 
@@ -1615,13 +1796,65 @@ function gameLoop(timestamp) {
   updateDoors(deltaSeconds);
   updateThreats(deltaSeconds);
   updatePeriscope(deltaSeconds);
+  updateTrainingLevel(deltaSeconds);
   render(animationTime);
   window.requestAnimationFrame(gameLoop);
 }
 
-document.getElementById("play-button").addEventListener("click", () => showScreen("play"));
+function startTrainingLevel() {
+  player.x = trainingLevel.spawnX;
+  player.y = trainingLevel.spawnY;
+  player.angle = 0;
+  player.walkPhase = 0;
+  player.idlePhase = 0;
+  player.moving = false;
+  player.health = MAX_PLAYER_HEALTH;
+  player.invincibilityTimer = 0;
+  player.damageAnimationTimer = 0;
+  player.damageMessageTimer = 0;
+  player.damageMessage = "";
+
+  for (const energySwitch of energySwitches) {
+    energySwitch.active = false;
+  }
+  for (const door of doors) {
+    door.openAmount = 0;
+    door.targetOpen = false;
+  }
+  for (const sentry of securitySentries) {
+    const spawn = sentry.patrolPoints[0];
+    sentry.x = spawn.x;
+    sentry.y = spawn.y;
+    sentry.targetIndex = 1;
+    sentry.heading = Math.atan2(
+      sentry.patrolPoints[1].y - spawn.y,
+      sentry.patrolPoints[1].x - spawn.x
+    );
+    sentry.detecting = false;
+  }
+
+  trainingReceiver.charge = 0;
+  trainingReceiver.illuminated = false;
+  trainingReceiver.charged = false;
+  trainingLevel.completed = false;
+  periscope.mirrorAngle = Math.PI / 4;
+  periscope.active = false;
+  periscope.nearby = false;
+  periscope.feedback = "";
+  periscope.feedbackTimer = 0;
+  periscope.lastHint = "";
+  worldTime = 0;
+  animationTime = 0;
+  levelObjective.textContent = "1/3 // Align the periscope beam to Receiver R-01.";
+  hazardAlert.textContent = "";
+  updateHealthDisplay();
+  showScreen("play");
+}
+
+document.getElementById("play-button").addEventListener("click", startTrainingLevel);
 document.getElementById("instructions-button").addEventListener("click", () => showScreen("instructions"));
 document.getElementById("settings-button").addEventListener("click", () => showScreen("settings"));
+document.getElementById("retry-level-button").addEventListener("click", startTrainingLevel);
 
 for (const button of document.querySelectorAll("[data-back-to-menu]")) {
   button.addEventListener("click", () => showScreen("menu"));
@@ -1646,7 +1879,7 @@ document.addEventListener("keydown", (event) => {
   }
 
   if (activeScreen === "menu" && event.key === "Enter") {
-    showScreen("play");
+    startTrainingLevel();
     return;
   }
 

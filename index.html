@@ -43,7 +43,7 @@
               <p class="panel-label">OPTICAL ARRAY CONTROL</p>
               <button class="menu-button primary-button" id="play-button" type="button">
                 <span class="button-icon play-icon" aria-hidden="true"></span>
-                <span>Begin observation</span>
+                <span>Begin Level 1</span>
                 <span class="button-arrow" aria-hidden="true">↗</span>
               </button>
               <button class="menu-button" id="instructions-button" type="button">
@@ -79,12 +79,12 @@
                 <article class="instruction-card">
                   <span class="instruction-index">03 / PERISCOPE</span>
                   <h3>Redirect the energy beam</h3>
-                  <p>Approach the Filament Core and press <kbd>E</kbd>. Hold the left or right arrow to rotate its mirror; press <kbd>E</kbd> again to disengage.</p>
+                  <p>Approach the Filament Core and press <kbd>E</kbd>. Hold left or right to aim the beam at Receiver R-01; keep it aligned until the receiver charges.</p>
                 </article>
                 <article class="instruction-card">
                   <span class="instruction-index">04 / ACCESS CONTROL</span>
                   <h3>Operate linked switches</h3>
-                  <p>Approach an energy switch and press <kbd>E</kbd> to toggle its bulkhead. The switch indicator shows its door state.</p>
+                  <p>Use <kbd>E</kbd> at the EAST GATE switch after charging the receiver. Then follow the glowing EXIT marker at the far-right wall.</p>
                 </article>
                 <article class="instruction-card">
                   <span class="instruction-index">05 / THREAT RESPONSE</span>
@@ -92,7 +92,7 @@
                   <p>Stay clear of sentry scan cones, overheated anodes and active laser lanes. Impacts drain suit integrity; shielding grants brief invulnerability, and a breach returns you to the entry point.</p>
                 </article>
               </div>
-              <p class="manual-note"><span>!</span> Field operations are in calibration. Further protocols will be added when the array is online.</p>
+              <p class="manual-note"><span>!</span> Level 1 sequence: align Receiver R-01, activate EAST GATE, then reach the EXIT. Stay clear of sentry scans and active hazards.</p>
               <button class="menu-button back-button" data-back-to-menu type="button">
                 <span class="button-icon" aria-hidden="true">←</span>
                 <span>Return to menu</span>
@@ -122,9 +122,9 @@
 
           <section class="screen content-screen play-screen" id="play-screen" aria-labelledby="play-title" hidden>
             <div class="play-readout">
-              <p class="eyebrow"><span class="eyebrow-mark"></span> FIELD OBSERVATION // SECTOR 01</p>
-              <h2 id="play-title">Array online</h2>
-              <p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move · <kbd>E</kbd> interacts · arrows rotate the linked periscope.</p>
+              <p class="eyebrow"><span class="eyebrow-mark"></span> TRAINING SECTOR // 01</p>
+              <h2 id="play-title">Level 1 // Training Lab</h2>
+              <p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move · <kbd>E</kbd> interact · left/right rotate the linked mirror.</p>
               <div class="suit-status">
                 <div class="suit-status-header"><span>SUIT INTEGRITY</span><strong id="player-health">100%</strong></div>
                 <div class="health-meter" id="health-meter" role="meter" aria-label="Suit integrity" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
@@ -132,7 +132,26 @@
                 </div>
               </div>
               <p class="hazard-alert" id="hazard-alert" aria-live="polite"></p>
+              <p class="level-objective" id="level-objective" aria-live="polite">1/3 // Align the periscope beam to Receiver R-01.</p>
               <p class="periscope-hint" id="periscope-hint" aria-live="polite">Approach the Filament Core and press E to interact.</p>
+              <button class="menu-button back-button" data-back-to-menu type="button">
+                <span class="button-icon" aria-hidden="true">←</span>
+                <span>Return to menu</span>
+              </button>
+            </div>
+          </section>
+
+          <section class="screen content-screen completed-screen" id="level-complete-screen" aria-labelledby="level-complete-title" aria-live="polite" hidden>
+            <div class="content-panel completion-panel">
+              <p class="eyebrow"><span class="eyebrow-mark"></span> TRAINING SECTOR // 01</p>
+              <h2 id="level-complete-title">Level 1 Complete</h2>
+              <p class="panel-intro">Receiver R-01 is aligned. The exit is secure and the training sequence is complete.</p>
+              <div class="completion-stamp">FILAMENT ARRAY // ONLINE</div>
+              <button class="menu-button primary-button" id="retry-level-button" type="button">
+                <span class="button-icon play-icon" aria-hidden="true"></span>
+                <span>Replay Level 1</span>
+                <span class="button-arrow" aria-hidden="true">↻</span>
+              </button>
               <button class="menu-button back-button" data-back-to-menu type="button">
                 <span class="button-icon" aria-hidden="true">←</span>
                 <span>Return to menu</span>
