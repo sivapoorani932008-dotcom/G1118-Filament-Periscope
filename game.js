@@ -3,6 +3,7 @@ const canvas = document.getElementById("game-canvas");
 const context = canvas.getContext("2d");
 const WIDTH = 1280;
 const HEIGHT = 720;
+const ROOM_WALL = 34;
 const menuScreen = document.getElementById("menu-screen");
 const instructionsScreen = document.getElementById("instructions-screen");
 const settingsScreen = document.getElementById("settings-screen");
@@ -35,11 +36,15 @@ const player = {
 };
 const pressedKeys = new Set();
 const obstacles = [
-  { x: 94, y: 492, width: 150, height: 50, label: "ANALYSIS" },
-  { x: 1036, y: 492, width: 150, height: 50, label: "SPECTRAL" },
-  { x: 320, y: 566, width: 140, height: 44, label: "CONSOLE" },
-  { x: 820, y: 566, width: 140, height: 44, label: "CONSOLE" },
-  { x: 574, y: 446, width: 132, height: 54, label: "ARRAY BASE" }
+  { x: 244, y: 150, width: 156, height: 78, label: "CRYO STORAGE", kind: "cabinet" },
+  { x: 880, y: 150, width: 156, height: 78, label: "SPECTRAL LAB", kind: "cabinet" },
+  { x: 276, y: 445, width: 160, height: 64, label: "ANALYSIS", kind: "console" },
+  { x: 844, y: 445, width: 160, height: 64, label: "CONTAINMENT", kind: "console" },
+  { x: 542, y: 250, width: 196, height: 128, label: "FILAMENT CORE", kind: "core" },
+  { x: 480, y: 525, width: 112, height: 48, label: "SPECIMEN PLATFORM", kind: "platform" },
+  { x: 688, y: 525, width: 112, height: 48, label: "SPECIMEN PLATFORM", kind: "platform" },
+  { x: 98, y: 342, width: 106, height: 78, label: "POWER CELL", kind: "tube" },
+  { x: 1076, y: 342, width: 106, height: 78, label: "POWER CELL", kind: "tube" }
 ];
 
 document.body.classList.toggle("reduce-motion", reduceMotion);
@@ -62,157 +67,309 @@ function showScreen(name) {
   }
 }
 
-// Draw a deep-field laboratory with softly lit observation windows and instrument bays.
+// Draw a top-down chamber, using a clear cross-corridor to guide exploration.
 function drawLaboratory(time) {
   const background = context.createLinearGradient(0, 0, WIDTH, HEIGHT);
-  background.addColorStop(0, "#0b1c31");
-  background.addColorStop(0.48, "#080f20");
+  background.addColorStop(0, "#101d32");
+  background.addColorStop(0.5, "#080f20");
   background.addColorStop(1, "#17112c");
   context.fillStyle = background;
   context.fillRect(0, 0, WIDTH, HEIGHT);
 
-  const centralGlow = context.createRadialGradient(640, 310, 35, 640, 310, 550);
-  centralGlow.addColorStop(0, "rgba(54, 111, 158, 0.2)");
-  centralGlow.addColorStop(0.62, "rgba(32, 54, 104, 0.1)");
-  centralGlow.addColorStop(1, "rgba(8, 13, 30, 0)");
-  context.fillStyle = centralGlow;
+  const roomGlow = context.createRadialGradient(640, 360, 40, 640, 360, 720);
+  roomGlow.addColorStop(0, "rgba(56, 108, 158, 0.17)");
+  roomGlow.addColorStop(0.7, "rgba(32, 54, 104, 0.08)");
+  roomGlow.addColorStop(1, "rgba(8, 13, 30, 0)");
+  context.fillStyle = roomGlow;
   context.fillRect(0, 0, WIDTH, HEIGHT);
 
-  // Tall glass bays and dark supports suggest a large research chamber.
-  for (let index = 0; index < 7; index += 1) {
-    const bayX = 64 + index * 192;
-    const bayGlow = index % 2 === 0 ? "rgba(66, 185, 218, 0.11)" : "rgba(146, 104, 233, 0.1)";
-    context.fillStyle = "rgba(10, 23, 42, 0.62)";
-    context.fillRect(bayX, 76, 142, 378);
-    context.fillStyle = bayGlow;
-    context.fillRect(bayX + 8, 84, 126, 356);
-    context.fillStyle = "rgba(7, 14, 28, 0.45)";
-    context.fillRect(bayX + 14, 90, 114, 344);
-    context.fillStyle = index % 2 === 0
-      ? "rgba(85, 211, 232, 0.12)"
-      : "rgba(173, 132, 255, 0.11)";
-    context.fillRect(bayX + 18, 110 + (index % 3) * 14, 3, 280);
-    context.fillStyle = "rgba(160, 205, 233, 0.12)";
-    context.fillRect(bayX, 448, 142, 2);
-  }
+  drawFloorAndCorridors();
+  drawRoomWalls();
+  drawEnergyConduits(time);
+  drawEquipment(time);
+  drawAmbientEffects(time);
+}
 
-  // Chamber floor, vanishing-point lines, and the subtle calibration grid.
-  const floor = context.createLinearGradient(0, 470, 0, HEIGHT);
-  floor.addColorStop(0, "rgba(31, 56, 83, 0.22)");
-  floor.addColorStop(1, "rgba(4, 9, 20, 0.88)");
+function drawFloorAndCorridors() {
+  const floor = context.createLinearGradient(0, ROOM_WALL, 0, HEIGHT - ROOM_WALL);
+  floor.addColorStop(0, "#101d30");
+  floor.addColorStop(0.52, "#0b1728");
+  floor.addColorStop(1, "#11162a");
   context.fillStyle = floor;
-  context.fillRect(0, 470, WIDTH, HEIGHT - 470);
-  drawEquipment();
+  context.fillRect(ROOM_WALL, ROOM_WALL, WIDTH - ROOM_WALL * 2, HEIGHT - ROOM_WALL * 2);
 
-  context.strokeStyle = "rgba(104, 158, 194, 0.1)";
+  context.save();
+  context.beginPath();
+  context.rect(ROOM_WALL, ROOM_WALL, WIDTH - ROOM_WALL * 2, HEIGHT - ROOM_WALL * 2);
+  context.clip();
+
+  const verticalCorridor = context.createLinearGradient(384, 0, 896, 0);
+  verticalCorridor.addColorStop(0, "rgba(38, 101, 135, 0.015)");
+  verticalCorridor.addColorStop(0.18, "rgba(48, 132, 164, 0.08)");
+  verticalCorridor.addColorStop(0.5, "rgba(40, 102, 143, 0.11)");
+  verticalCorridor.addColorStop(0.82, "rgba(48, 132, 164, 0.08)");
+  verticalCorridor.addColorStop(1, "rgba(38, 101, 135, 0.015)");
+  context.fillStyle = verticalCorridor;
+  context.fillRect(384, ROOM_WALL, 512, HEIGHT - ROOM_WALL * 2);
+  context.fillStyle = "rgba(74, 124, 166, 0.055)";
+  context.fillRect(ROOM_WALL, 290, WIDTH - ROOM_WALL * 2, 150);
+
+  // Floor tiles and lane markings give the player clear spatial reference.
+  context.strokeStyle = "rgba(115, 163, 193, 0.075)";
   context.lineWidth = 1;
-  for (let index = 0; index <= 16; index += 1) {
-    const x = index * 80;
+  for (let x = 80; x < WIDTH; x += 80) {
     context.beginPath();
-    context.moveTo(x, 0);
-    context.lineTo(x, HEIGHT);
+    context.moveTo(x, ROOM_WALL);
+    context.lineTo(x, HEIGHT - ROOM_WALL);
     context.stroke();
   }
-  for (let y = 40; y < HEIGHT; y += 40) {
+  for (let y = 80; y < HEIGHT; y += 64) {
     context.beginPath();
-    context.moveTo(0, y);
-    context.lineTo(WIDTH, y);
+    context.moveTo(ROOM_WALL, y);
+    context.lineTo(WIDTH - ROOM_WALL, y);
     context.stroke();
   }
 
-  // A slow scan line and drifting motes add motion without distracting from the menu.
-  if (!reduceMotion) {
-    const scanY = (time * 0.026) % HEIGHT;
-    const scan = context.createLinearGradient(0, scanY - 15, 0, scanY + 15);
-    scan.addColorStop(0, "rgba(84, 196, 226, 0)");
-    scan.addColorStop(0.5, "rgba(84, 196, 226, 0.055)");
-    scan.addColorStop(1, "rgba(84, 196, 226, 0)");
-    context.fillStyle = scan;
-    context.fillRect(0, scanY - 15, WIDTH, 30);
-  }
-
-  if (particlesEnabled) {
-    for (const particle of particles) {
-      const drift = reduceMotion ? 0 : time * particle.speed;
-      const y = (particle.y + drift) % HEIGHT;
-      const shimmer = reduceMotion ? 0.7 : 0.45 + (Math.sin(time * 0.002 + particle.phase) + 1) * 0.2;
-      context.fillStyle = particle.purple
-        ? `rgba(183, 142, 255, ${shimmer})`
-        : `rgba(119, 229, 239, ${shimmer})`;
-      context.beginPath();
-      context.arc(particle.x, y, particle.radius, 0, Math.PI * 2);
-      context.fill();
-    }
-  }
-
-  // The lens is a visual anchor in the room and remains visible behind every menu panel.
-  const lensX = WIDTH / 2;
-  const lensY = 318;
-  const lensGlow = context.createRadialGradient(lensX, lensY, 8, lensX, lensY, 225);
-  lensGlow.addColorStop(0, "rgba(53, 114, 159, 0.16)");
-  lensGlow.addColorStop(0.72, "rgba(58, 97, 158, 0.06)");
-  lensGlow.addColorStop(1, "rgba(64, 99, 167, 0)");
-  context.fillStyle = lensGlow;
-  context.fillRect(lensX - 230, lensY - 230, 460, 460);
-
-  context.strokeStyle = "rgba(116, 210, 232, 0.2)";
-  context.lineWidth = 1;
+  context.setLineDash([9, 12]);
+  context.strokeStyle = "rgba(107, 195, 217, 0.16)";
   context.beginPath();
-  context.arc(lensX, lensY, 158, 0, Math.PI * 2);
-  context.stroke();
-  context.beginPath();
-  context.arc(lensX, lensY, 147, 0, Math.PI * 2);
-  context.stroke();
-  context.setLineDash([3, 12]);
-  context.beginPath();
-  context.moveTo(lensX, lensY - 205);
-  context.lineTo(lensX, lensY + 205);
-  context.moveTo(lensX - 205, lensY);
-  context.lineTo(lensX + 205, lensY);
+  context.moveTo(414, ROOM_WALL + 8);
+  context.lineTo(414, HEIGHT - ROOM_WALL - 8);
+  context.moveTo(866, ROOM_WALL + 8);
+  context.lineTo(866, HEIGHT - ROOM_WALL - 8);
+  context.moveTo(ROOM_WALL + 8, 282);
+  context.lineTo(WIDTH - ROOM_WALL - 8, 282);
+  context.moveTo(ROOM_WALL + 8, 438);
+  context.lineTo(WIDTH - ROOM_WALL - 8, 438);
   context.stroke();
   context.setLineDash([]);
 
-  const filamentOffset = reduceMotion ? 0 : Math.sin(time * 0.0007) * 48;
-  const filament = context.createLinearGradient(
-    lensX - 138,
-    lensY + filamentOffset,
-    lensX + 138,
-    lensY - filamentOffset
-  );
-  filament.addColorStop(0, "rgba(94, 195, 234, 0)");
-  filament.addColorStop(0.5, "rgba(151, 247, 234, 0.86)");
-  filament.addColorStop(1, "rgba(173, 137, 255, 0)");
-  context.strokeStyle = filament;
-  context.lineWidth = 2;
-  context.shadowColor = "#79e9ed";
-  context.shadowBlur = reduceMotion ? 8 : 18;
-  context.beginPath();
-  context.moveTo(lensX - 150, lensY + filamentOffset);
-  context.quadraticCurveTo(lensX, lensY - filamentOffset, lensX + 150, lensY);
-  context.stroke();
-  context.shadowBlur = 0;
+  context.fillStyle = "rgba(150, 203, 222, 0.3)";
+  context.font = "9px Consolas, monospace";
+  context.textAlign = "left";
+  context.fillText("MAIN ACCESS CORRIDOR // A-01", 432, 64);
+  context.fillText("WEST LAB", 72, 320);
+  context.fillText("EAST LAB", 1090, 320);
+  context.restore();
 }
 
-function drawEquipment() {
+function drawRoomWalls() {
+  const wall = context.createLinearGradient(0, 0, WIDTH, HEIGHT);
+  wall.addColorStop(0, "#26394e");
+  wall.addColorStop(0.5, "#15243a");
+  wall.addColorStop(1, "#302747");
+  context.fillStyle = wall;
+  context.fillRect(0, 0, WIDTH, ROOM_WALL);
+  context.fillRect(0, HEIGHT - ROOM_WALL, WIDTH, ROOM_WALL);
+  context.fillRect(0, 0, ROOM_WALL, HEIGHT);
+  context.fillRect(WIDTH - ROOM_WALL, 0, ROOM_WALL, HEIGHT);
+
+  context.strokeStyle = "rgba(128, 218, 232, 0.45)";
+  context.lineWidth = 2;
+  context.strokeRect(ROOM_WALL, ROOM_WALL, WIDTH - ROOM_WALL * 2, HEIGHT - ROOM_WALL * 2);
+  context.strokeStyle = "rgba(133, 152, 200, 0.24)";
+  context.lineWidth = 1;
+  context.strokeRect(8, 8, WIDTH - 16, HEIGHT - 16);
+
+  // Reinforced wall panels and observation windows.
+  for (let index = 0; index < 6; index += 1) {
+    const panelX = 90 + index * 220;
+    context.fillStyle = index % 2 === 0 ? "rgba(68, 153, 185, 0.17)" : "rgba(140, 103, 207, 0.17)";
+    context.fillRect(panelX, 5, 144, 24);
+    context.fillStyle = "rgba(7, 15, 28, 0.74)";
+    context.fillRect(panelX + 4, 8, 136, 18);
+    context.fillStyle = index % 2 === 0 ? "rgba(94, 226, 238, 0.7)" : "rgba(185, 140, 255, 0.7)";
+    context.fillRect(panelX + 8, 12, 3, 10);
+    context.fillStyle = "rgba(150, 191, 212, 0.14)";
+    context.fillRect(panelX + 18, 12, 82, 2);
+  }
+
+  for (let y = 92; y < HEIGHT - 92; y += 112) {
+    context.fillStyle = "rgba(6, 14, 27, 0.62)";
+    context.fillRect(5, y, 23, 64);
+    context.fillRect(WIDTH - 28, y, 23, 64);
+    context.fillStyle = "rgba(98, 212, 229, 0.18)";
+    context.fillRect(10, y + 8, 3, 48);
+    context.fillStyle = "rgba(177, 130, 255, 0.18)";
+    context.fillRect(WIDTH - 13, y + 8, 3, 48);
+  }
+
+  // Top access hatch with segmented warning lights.
+  context.fillStyle = "#0a1424";
+  context.fillRect(548, 3, 184, 29);
+  context.strokeStyle = "rgba(108, 216, 229, 0.52)";
+  context.strokeRect(552, 6, 176, 23);
+  for (let index = 0; index < 8; index += 1) {
+    context.fillStyle = index % 2 === 0 ? "rgba(108, 226, 228, 0.7)" : "rgba(174, 122, 255, 0.7)";
+    context.fillRect(568 + index * 20, 11, 8, 3);
+  }
+}
+
+function drawEnergyConduits(time) {
+  const conduits = [
+    { x: 21, start: 72, end: HEIGHT - 72, color: "#5fe5ee" },
+    { x: WIDTH - 21, start: 72, end: HEIGHT - 72, color: "#b28aff" }
+  ];
+
+  for (const conduit of conduits) {
+    const { x, start, end, color } = conduit;
+    context.lineCap = "round";
+    context.strokeStyle = "rgba(5, 12, 23, 0.9)";
+    context.lineWidth = 12;
+    context.beginPath();
+    context.moveTo(x, start);
+    context.lineTo(x, end);
+    context.stroke();
+
+    context.strokeStyle = color;
+    context.globalAlpha = 0.38;
+    context.lineWidth = 3;
+    context.shadowColor = color;
+    context.shadowBlur = 10;
+    context.beginPath();
+    context.moveTo(x, start);
+    context.lineTo(x, end);
+    context.stroke();
+    context.shadowBlur = 0;
+    context.globalAlpha = 1;
+
+    for (let y = start + 24; y < end; y += 88) {
+      context.fillStyle = "rgba(4, 11, 22, 0.9)";
+      context.fillRect(x - 9, y - 5, 18, 10);
+      context.fillStyle = color;
+      context.globalAlpha = 0.7;
+      context.fillRect(x - 2, y - 2, 4, 4);
+      context.globalAlpha = 1;
+    }
+
+    const pulse = reduceMotion ? 0.5 : (time * 0.00015) % 1;
+    const pulseY = start + pulse * (end - start);
+    context.fillStyle = "#ddffff";
+    context.shadowColor = color;
+    context.shadowBlur = 16;
+    context.beginPath();
+    context.arc(x, pulseY, 4, 0, Math.PI * 2);
+    context.fill();
+    context.shadowBlur = 0;
+  }
+}
+
+function drawAmbientEffects(time) {
+  if (!reduceMotion) {
+    const scanY = ROOM_WALL + ((time * 0.026) % (HEIGHT - ROOM_WALL * 2));
+    const scan = context.createLinearGradient(0, scanY - 14, 0, scanY + 14);
+    scan.addColorStop(0, "rgba(84, 196, 226, 0)");
+    scan.addColorStop(0.5, "rgba(84, 196, 226, 0.045)");
+    scan.addColorStop(1, "rgba(84, 196, 226, 0)");
+    context.fillStyle = scan;
+    context.fillRect(ROOM_WALL, scanY - 14, WIDTH - ROOM_WALL * 2, 28);
+  }
+
+  if (!particlesEnabled) {
+    return;
+  }
+
+  for (const particle of particles) {
+    const drift = reduceMotion ? 0 : time * particle.speed;
+    const y = ROOM_WALL + ((particle.y + drift) % (HEIGHT - ROOM_WALL * 2));
+    const shimmer = reduceMotion ? 0.65 : 0.4 + (Math.sin(time * 0.002 + particle.phase) + 1) * 0.2;
+    context.fillStyle = particle.purple
+      ? `rgba(183, 142, 255, ${shimmer})`
+      : `rgba(119, 229, 239, ${shimmer})`;
+    context.beginPath();
+    context.arc(particle.x, y, particle.radius, 0, Math.PI * 2);
+    context.fill();
+  }
+}
+
+function drawEquipment(time) {
   for (const obstacle of obstacles) {
     const { x, y, width, height } = obstacle;
-    context.fillStyle = "rgba(8, 18, 33, 0.96)";
-    context.strokeStyle = "rgba(100, 197, 218, 0.42)";
-    context.lineWidth = 1.5;
+    const accent = obstacle.kind === "core" ? "#8af7ed" : obstacle.kind === "tube" ? "#ae89ff" : "#71cbe9";
+
+    context.fillStyle = "rgba(0, 0, 0, 0.34)";
     context.beginPath();
-    context.roundRect(x, y, width, height, 5);
+    context.roundRect(x - 6, y + 7, width + 12, height + 8, 8);
+    context.fill();
+
+    context.fillStyle = "rgba(8, 18, 33, 0.98)";
+    context.strokeStyle = "rgba(100, 197, 218, 0.54)";
+    context.lineWidth = 2;
+    context.beginPath();
+    context.roundRect(x, y, width, height, 7);
     context.fill();
     context.stroke();
 
-    context.fillStyle = "rgba(62, 132, 166, 0.24)";
-    context.fillRect(x + 8, y + 8, width - 16, 5);
-    context.fillStyle = "rgba(100, 231, 228, 0.65)";
-    context.fillRect(x + 10, y + 8, Math.min(34, width - 20), 2);
-    context.fillStyle = "rgba(139, 173, 194, 0.72)";
+    context.fillStyle = "rgba(58, 103, 132, 0.24)";
+    context.fillRect(x + 8, y + 8, width - 16, 4);
+    context.fillStyle = accent;
+    context.shadowColor = accent;
+    context.shadowBlur = 9;
+    context.fillRect(x + 10, y + 8, Math.min(42, width - 20), 2);
+    context.shadowBlur = 0;
+
+    if (obstacle.kind === "core") {
+      const centerX = x + width / 2;
+      const centerY = y + height / 2 - 2;
+      const glow = context.createRadialGradient(centerX, centerY, 2, centerX, centerY, 43);
+      glow.addColorStop(0, "rgba(134, 255, 238, 0.9)");
+      glow.addColorStop(0.25, "rgba(66, 194, 220, 0.5)");
+      glow.addColorStop(1, "rgba(83, 99, 187, 0)");
+      context.fillStyle = glow;
+      context.beginPath();
+      context.arc(centerX, centerY, 43, 0, Math.PI * 2);
+      context.fill();
+      context.strokeStyle = "rgba(119, 231, 234, 0.8)";
+      context.lineWidth = 2;
+      context.beginPath();
+      context.arc(centerX, centerY, 29, 0, Math.PI * 2);
+      context.stroke();
+      context.strokeStyle = "rgba(188, 144, 255, 0.72)";
+      context.beginPath();
+      context.arc(centerX, centerY, 36, time * 0.0003, time * 0.0003 + Math.PI * 1.5);
+      context.stroke();
+    } else if (obstacle.kind === "tube") {
+      for (let index = 0; index < 3; index += 1) {
+        const tubeY = y + 20 + index * 15;
+        context.fillStyle = "rgba(3, 10, 20, 0.9)";
+        context.fillRect(x + 12, tubeY - 4, width - 24, 8);
+        context.strokeStyle = index === 1 ? "#91f5ec" : "#a684f5";
+        context.lineWidth = 2;
+        context.shadowColor = context.strokeStyle;
+        context.shadowBlur = reduceMotion ? 4 : 9;
+        context.beginPath();
+        context.moveTo(x + 18, tubeY);
+        context.lineTo(x + width - 18, tubeY);
+        context.stroke();
+        context.shadowBlur = 0;
+      }
+    } else if (obstacle.kind === "platform") {
+      context.fillStyle = "rgba(17, 37, 57, 0.96)";
+      context.fillRect(x + 10, y + 17, width - 20, height - 27);
+      context.strokeStyle = "rgba(120, 236, 232, 0.75)";
+      context.shadowColor = accent;
+      context.shadowBlur = reduceMotion ? 3 : 8;
+      context.lineWidth = 1;
+      context.strokeRect(x + 13, y + 19, width - 26, height - 31);
+      context.shadowBlur = 0;
+      context.fillStyle = "rgba(174, 133, 255, 0.58)";
+      context.beginPath();
+      context.arc(x + width / 2, y + 28, 5, 0, Math.PI * 2);
+      context.fill();
+    } else {
+      context.fillStyle = "rgba(7, 14, 27, 0.84)";
+      context.fillRect(x + 12, y + 19, width - 24, height - 34);
+      context.fillStyle = "rgba(80, 196, 220, 0.46)";
+      context.fillRect(x + 18, y + 24, width * 0.34, 3);
+      context.fillStyle = "rgba(156, 118, 236, 0.55)";
+      context.fillRect(x + width * 0.62, y + 23, 4, Math.max(12, height - 44));
+    }
+
+    context.fillStyle = "rgba(139, 173, 194, 0.78)";
     context.font = "8px Consolas, monospace";
     context.textAlign = "left";
-    context.fillText(obstacle.label, x + 10, y + height - 9);
-    context.fillStyle = "rgba(175, 139, 255, 0.7)";
+    context.fillText(obstacle.label, x + 10, y + height - 8);
+    context.fillStyle = accent;
     context.beginPath();
     context.arc(x + width - 12, y + height - 12, 2, 0, Math.PI * 2);
     context.fill();
@@ -221,10 +378,10 @@ function drawEquipment() {
 
 function isPositionAvailable(x, y) {
   const insideRoom =
-    x >= PLAYER_RADIUS + 8 &&
-    x <= WIDTH - PLAYER_RADIUS - 8 &&
-    y >= PLAYER_RADIUS + 8 &&
-    y <= HEIGHT - PLAYER_RADIUS - 8;
+    x >= ROOM_WALL + PLAYER_RADIUS &&
+    x <= WIDTH - ROOM_WALL - PLAYER_RADIUS &&
+    y >= ROOM_WALL + PLAYER_RADIUS &&
+    y <= HEIGHT - ROOM_WALL - PLAYER_RADIUS;
 
   if (!insideRoom) {
     return false;
