@@ -46,6 +46,56 @@ const obstacles = [
   { x: 98, y: 342, width: 106, height: 78, label: "POWER CELL", kind: "tube" },
   { x: 1076, y: 342, width: 106, height: 78, label: "POWER CELL", kind: "tube" }
 ];
+const doors = [
+  {
+    id: "west-bulkhead",
+    label: "WEST BULKHEAD",
+    linkId: "W-01",
+    x: 410,
+    y: 290,
+    width: 22,
+    height: 144,
+    slideX: -72,
+    slideY: 0,
+    openAmount: 0,
+    targetOpen: false
+  },
+  {
+    id: "east-bulkhead",
+    label: "EAST BULKHEAD",
+    linkId: "E-02",
+    x: 848,
+    y: 290,
+    width: 22,
+    height: 144,
+    slideX: 72,
+    slideY: 0,
+    openAmount: 0,
+    targetOpen: false
+  }
+];
+const energySwitches = [
+  {
+    id: "west-switch",
+    label: "WEST GATE",
+    x: 145,
+    y: 560,
+    doorId: "west-bulkhead",
+    range: 78,
+    active: false,
+    color: "#68e9ff"
+  },
+  {
+    id: "east-switch",
+    label: "EAST GATE",
+    x: 1135,
+    y: 560,
+    doorId: "east-bulkhead",
+    range: 78,
+    active: false,
+    color: "#b28aff"
+  }
+];
 const periscope = {
   x: 640,
   y: 314,
@@ -104,8 +154,204 @@ function drawLaboratory(time) {
   drawFloorAndCorridors();
   drawRoomWalls();
   drawEnergyConduits(time);
-  drawEquipment(time);
   drawAmbientEffects(time);
+  drawEquipment(time);
+  drawDoors(time);
+  drawEnergySwitches(time);
+}
+
+function getDoorPanelRect(door, openAmount = door.openAmount) {
+  return {
+    x: door.x + door.slideX * openAmount,
+    y: door.y + door.slideY * openAmount,
+    width: door.width,
+    height: door.height,
+    label: door.label,
+    kind: "door"
+  };
+}
+
+function getDoorCollisionRects() {
+  return doors
+    .filter((door) => door.openAmount < 0.97)
+    .map((door) => getDoorPanelRect(door));
+}
+
+function getCollisionObjects(includeRetractedDoors = false) {
+  const doorPanels = includeRetractedDoors
+    ? doors.map((door) => getDoorPanelRect(door))
+    : getDoorCollisionRects();
+  return obstacles.concat(doorPanels);
+}
+
+function circleIntersectsRect(x, y, radius, rectangle) {
+  const nearestX = Math.max(rectangle.x, Math.min(x, rectangle.x + rectangle.width));
+  const nearestY = Math.max(rectangle.y, Math.min(y, rectangle.y + rectangle.height));
+  const distanceX = x - nearestX;
+  const distanceY = y - nearestY;
+  return distanceX * distanceX + distanceY * distanceY < radius * radius;
+}
+
+function drawDoors(time) {
+  for (const door of doors) {
+    const panel = getDoorPanelRect(door);
+    const accent = door.targetOpen ? "#6df3e8" : "#b18cff";
+    const pulse = reduceMotion ? 0.65 : 0.4 + (Math.sin(time * 0.004) + 1) * 0.18;
+
+    context.fillStyle = "rgba(4, 10, 21, 0.96)";
+    context.strokeStyle = "rgba(103, 163, 193, 0.65)";
+    context.lineWidth = 2;
+    context.beginPath();
+    context.roundRect(door.x - 8, door.y - 8, door.width + 16, door.height + 16, 5);
+    context.fill();
+    context.stroke();
+
+    context.fillStyle = "rgba(74, 108, 139, 0.45)";
+    context.fillRect(door.x - 4, door.y - 4, door.width + 8, door.height + 8);
+
+    const panelGradient = context.createLinearGradient(panel.x, panel.y, panel.x + panel.width, panel.y + panel.height);
+    panelGradient.addColorStop(0, "#19283e");
+    panelGradient.addColorStop(0.5, "#35465d");
+    panelGradient.addColorStop(1, "#172338");
+    context.fillStyle = panelGradient;
+    context.strokeStyle = accent;
+    context.lineWidth = 1.5;
+    context.shadowColor = accent;
+    context.shadowBlur = door.openAmount > 0.01 ? 12 : 5;
+    context.beginPath();
+    context.roundRect(panel.x, panel.y, panel.width, panel.height, 3);
+    context.fill();
+    context.stroke();
+    context.shadowBlur = 0;
+
+    context.strokeStyle = "rgba(174, 218, 234, 0.3)";
+    context.lineWidth = 1;
+    for (let offset = panel.y + 12; offset < panel.y + panel.height; offset += 14) {
+      context.beginPath();
+      context.moveTo(panel.x + 3, offset);
+      context.lineTo(panel.x + panel.width - 3, offset);
+      context.stroke();
+    }
+
+    context.fillStyle = accent;
+    context.globalAlpha = pulse;
+    context.shadowColor = accent;
+    context.shadowBlur = 9;
+    context.fillRect(door.x + door.width / 2 - 2, door.y - 5, 4, 4);
+    context.fillRect(door.x + door.width / 2 - 2, door.y + door.height + 1, 4, 4);
+    context.globalAlpha = 1;
+    context.shadowBlur = 0;
+
+    context.fillStyle = "#b5d3e2";
+    context.font = "8px Consolas, monospace";
+    context.textAlign = "center";
+    const doorStatus = door.targetOpen
+      ? door.openAmount >= 0.97 ? "OPEN" : "OPENING"
+      : door.openAmount <= 0.03 ? "SEALED" : "CLOSING";
+    context.fillText(
+      `${door.label} // ${door.linkId} // ${doorStatus}`,
+      door.x + door.width / 2,
+      door.y - 13
+    );
+  }
+}
+
+function getDoorForSwitch(energySwitch) {
+  return doors.find((door) => door.id === energySwitch.doorId);
+}
+
+function getNearbySwitch() {
+  let nearby = null;
+  let nearestDistance = Infinity;
+  for (const energySwitch of energySwitches) {
+    const distance = Math.hypot(player.x - energySwitch.x, player.y - energySwitch.y);
+    if (distance <= energySwitch.range && distance < nearestDistance) {
+      nearby = energySwitch;
+      nearestDistance = distance;
+    }
+  }
+  return nearby;
+}
+
+function drawEnergySwitches(time) {
+  for (const energySwitch of energySwitches) {
+    const { x, y, color, active, label } = energySwitch;
+    const door = getDoorForSwitch(energySwitch);
+    const isNearby = activeScreen === "play" &&
+      Math.hypot(player.x - x, player.y - y) <= energySwitch.range;
+    const pulse = reduceMotion ? 0.7 : 0.48 + (Math.sin(time * 0.005 + x) + 1) * 0.24;
+
+    context.fillStyle = "rgba(4, 12, 24, 0.94)";
+    context.strokeStyle = active ? color : "rgba(109, 162, 191, 0.56)";
+    context.lineWidth = 1.5;
+    context.shadowColor = color;
+    context.shadowBlur = active ? 16 : 4;
+    context.beginPath();
+    context.roundRect(x - 42, y - 28, 84, 56, 6);
+    context.fill();
+    context.stroke();
+    context.shadowBlur = 0;
+
+    context.fillStyle = "rgba(26, 48, 69, 0.9)";
+    context.beginPath();
+    context.roundRect(x - 12, y - 19, 24, 27, 8);
+    context.fill();
+    context.fillStyle = active ? color : "#536d84";
+    context.shadowColor = color;
+    context.shadowBlur = active ? 14 : 3;
+    context.beginPath();
+    context.arc(x, active ? y - 10 : y - 1, 7, 0, Math.PI * 2);
+    context.fill();
+    context.shadowBlur = 0;
+
+    context.fillStyle = color;
+    context.globalAlpha = active ? pulse : 0.45;
+    context.beginPath();
+    context.arc(x + 25, y - 17, 3, 0, Math.PI * 2);
+    context.fill();
+    context.globalAlpha = 1;
+
+    context.fillStyle = "#c5dbe7";
+    context.font = "8px Consolas, monospace";
+    context.textAlign = "center";
+    context.fillText(label, x, y + 18);
+    context.fillStyle = active ? color : "rgba(139, 164, 184, 0.8)";
+    context.font = "7px Consolas, monospace";
+    context.fillText(`LINK ${door.linkId}`, x, y + 26);
+
+    if (isNearby) {
+      const action = active ? "E // CLOSE" : "E // ACTIVATE";
+      const prompt = `${action} ${label}`;
+      context.font = "9px Consolas, monospace";
+      const promptWidth = context.measureText(prompt).width + 18;
+      context.fillStyle = "rgba(5, 14, 27, 0.95)";
+      context.strokeStyle = color;
+      context.lineWidth = 1;
+      context.beginPath();
+      context.roundRect(x - promptWidth / 2, y - 57, promptWidth, 21, 4);
+      context.fill();
+      context.stroke();
+      context.fillStyle = "#e4faff";
+      context.font = "9px Consolas, monospace";
+      context.fillText(prompt, x, y - 43);
+    }
+  }
+}
+
+function updateDoors(deltaSeconds) {
+  for (const door of doors) {
+    const target = door.targetOpen ? 1 : 0;
+    const amount = door.openAmount + (target - door.openAmount) * Math.min(1, deltaSeconds * 3);
+    const nextAmount = Math.abs(target - amount) < 0.003 ? target : amount;
+
+    if (nextAmount < door.openAmount) {
+      const closingPanel = getDoorPanelRect(door, nextAmount);
+      if (circleIntersectsRect(player.x, player.y, PLAYER_RADIUS, closingPanel)) {
+        continue;
+      }
+    }
+    door.openAmount = nextAmount;
+  }
 }
 
 function drawFloorAndCorridors() {
@@ -454,13 +700,13 @@ function getBeamEndpoint(angle) {
     recordHit((wallInset - periscope.y) / directionY, "wall");
   }
 
-  for (const obstacle of obstacles) {
+  for (const obstacle of getCollisionObjects(true)) {
     if (obstacle.kind === "core") {
       continue;
     }
     recordHit(
       getRayRectangleDistance(periscope.x, periscope.y, directionX, directionY, obstacle),
-      "equipment",
+      obstacle.kind === "door" ? "door" : "equipment",
       obstacle
     );
   }
@@ -746,7 +992,8 @@ function setPeriscopeHint(message) {
 
 function updatePeriscope(deltaSeconds) {
   periscope.nearby = Math.hypot(player.x - periscope.x, player.y - periscope.y) <= periscope.interactionRange;
-  if (periscope.nearby && periscope.feedback.startsWith("OUT OF RANGE")) {
+  const nearbySwitch = getNearbySwitch();
+  if ((periscope.nearby || nearbySwitch) && periscope.feedback.startsWith("OUT OF RANGE")) {
     periscope.feedbackTimer = 0;
   }
   if (periscope.active) {
@@ -763,10 +1010,17 @@ function updatePeriscope(deltaSeconds) {
     setPeriscopeHint(periscope.feedback);
   } else if (periscope.active) {
     setPeriscopeHint("PERISCOPE ACTIVE — hold left/right arrows to rotate; press E to disengage.");
+  } else if (nearbySwitch) {
+    const door = getDoorForSwitch(nearbySwitch);
+    setPeriscopeHint(
+      door.targetOpen
+        ? `In range — press E to close the ${nearbySwitch.label} bulkhead.`
+        : `In range — press E to activate the ${nearbySwitch.label} switch.`
+    );
   } else if (periscope.nearby) {
     setPeriscopeHint("In range — press E to engage the periscope. Press E again to disengage.");
   } else {
-    setPeriscopeHint("Approach the Filament Core and press E to interact.");
+    setPeriscopeHint("Approach an energy switch or the Filament Core and press E.");
   }
 }
 
@@ -779,10 +1033,34 @@ function interactWithPeriscope() {
     periscope.active = true;
     periscope.feedback = "PERISCOPE LINK ESTABLISHED";
   } else {
-    periscope.feedback = "OUT OF RANGE // APPROACH THE FILAMENT CORE";
+    periscope.feedback = "OUT OF RANGE // APPROACH A SWITCH OR THE CORE";
   }
   periscope.feedbackTimer = 2;
   setPeriscopeHint(periscope.feedback);
+}
+
+function interactWithSwitch(energySwitch) {
+  const door = getDoorForSwitch(energySwitch);
+  energySwitch.active = !energySwitch.active;
+  door.targetOpen = energySwitch.active;
+  periscope.feedback = `${energySwitch.label} ${energySwitch.active ? "ONLINE // DOOR OPENING" : "OFFLINE // DOOR CLOSING"}`;
+  periscope.feedbackTimer = 2;
+  setPeriscopeHint(periscope.feedback);
+}
+
+function interactWithNearbyTarget() {
+  if (periscope.active) {
+    interactWithPeriscope();
+    return;
+  }
+
+  const nearbySwitch = getNearbySwitch();
+  if (nearbySwitch) {
+    interactWithSwitch(nearbySwitch);
+    return;
+  }
+
+  interactWithPeriscope();
 }
 
 function isPositionAvailable(x, y) {
@@ -796,13 +1074,9 @@ function isPositionAvailable(x, y) {
     return false;
   }
 
-  return !obstacles.some((obstacle) => {
-    const nearestX = Math.max(obstacle.x, Math.min(x, obstacle.x + obstacle.width));
-    const nearestY = Math.max(obstacle.y, Math.min(y, obstacle.y + obstacle.height));
-    const distanceX = x - nearestX;
-    const distanceY = y - nearestY;
-    return distanceX * distanceX + distanceY * distanceY < PLAYER_RADIUS * PLAYER_RADIUS;
-  });
+  return !getCollisionObjects().some((obstacle) =>
+    circleIntersectsRect(x, y, PLAYER_RADIUS, obstacle)
+  );
 }
 
 function updatePlayer(deltaSeconds) {
@@ -970,6 +1244,7 @@ function gameLoop(timestamp) {
     animationTime += elapsed;
   }
   updatePlayer(deltaSeconds);
+  updateDoors(deltaSeconds);
   updatePeriscope(deltaSeconds);
   render(animationTime);
   window.requestAnimationFrame(gameLoop);
@@ -1016,7 +1291,7 @@ document.addEventListener("keydown", (event) => {
     if (!event.repeat) {
       pressedKeys.delete("ArrowLeft");
       pressedKeys.delete("ArrowRight");
-      interactWithPeriscope();
+      interactWithNearbyTarget();
     }
     return;
   }
