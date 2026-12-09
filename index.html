@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#07111b">
+    <title>G1118: FILAMENT PERISCOPE</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="game.js" defer></script>
+  </head>
+  <body>
+    <main class="game-shell">
+      <header class="masthead">
+        <p class="facility-label">DEEP FIELD RESEARCH DIVISION <span>·</span> LAB 07</p>
+        <h1>G1118 <span class="title-divider">/</span> <span class="game-name">FILAMENT PERISCOPE</span></h1>
+      </header>
+
+      <section class="game-frame" aria-label="Game display">
+        <div class="frame-topline" aria-hidden="true">
+          <span>OPTICAL ARRAY <b>04-A</b></span>
+          <span class="live-indicator">SYSTEM ONLINE</span>
+        </div>
+        <canvas
+          id="game-canvas"
+          width="1280"
+          height="720"
+          aria-label="G1118: Filament Periscope game display"
+          role="img"
+        >
+          Your browser does not support HTML Canvas.
+        </canvas>
+      </section>
+
+      <footer class="status-bar">
+        <span><i class="status-dot" aria-hidden="true"></i> CONTAINMENT STABLE</span>
+        <span>OBSERVATION MODE <b>01</b></span>
+        <span>NO SIGNAL LOST <b>00:00:00</b></span>
+      </footer>
+    </main>
+  </body>
+</html>
