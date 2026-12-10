@@ -414,7 +414,10 @@ function drawEnergySwitches(time) {
     context.fillText(`LINK ${door.linkId}`, x, y + 26);
 
     if (isNearby) {
-      const action = active ? "E // CLOSE" : "E // ACTIVATE";
+      const isLockedEastGate = energySwitch.id === "east-switch" && !trainingReceiver.charged;
+      const action = isLockedEastGate
+        ? "LOCKED // CHARGE R-01"
+        : active ? "E // CLOSE" : "E // ACTIVATE";
       const prompt = `${action} ${label}`;
       context.font = "9px Consolas, monospace";
       const promptWidth = context.measureText(prompt).width + 18;
@@ -1485,11 +1488,15 @@ function updatePeriscope(deltaSeconds) {
     setPeriscopeHint("PERISCOPE ACTIVE — hold left/right arrows to rotate; press E to disengage.");
   } else if (nearbySwitch) {
     const door = getDoorForSwitch(nearbySwitch);
-    setPeriscopeHint(
-      door.targetOpen
-        ? `In range — press E to close the ${nearbySwitch.label} bulkhead.`
-        : `In range — press E to activate the ${nearbySwitch.label} switch.`
-    );
+    if (nearbySwitch.id === "east-switch" && !trainingReceiver.charged) {
+      setPeriscopeHint("EAST GATE locked — align the beam to Receiver R-01 first.");
+    } else {
+      setPeriscopeHint(
+        door.targetOpen
+          ? `In range — press E to close the ${nearbySwitch.label} bulkhead.`
+          : `In range — press E to activate the ${nearbySwitch.label} switch.`
+      );
+    }
   } else if (periscope.nearby) {
     setPeriscopeHint("In range — press E to engage the periscope. Press E again to disengage.");
   } else {
@@ -1559,12 +1566,17 @@ function interactWithPeriscope() {
 }
 
 function interactWithSwitch(energySwitch) {
+  if (energySwitch.id === "east-switch" && !trainingReceiver.charged) {
+    periscope.feedback = "EAST GATE LOCKED // CHARGE RECEIVER R-01 FIRST";
+    periscope.feedbackTimer = 2;
+    setPeriscopeHint(periscope.feedback);
+    return;
+  }
+
   const door = getDoorForSwitch(energySwitch);
   energySwitch.active = !energySwitch.active;
   door.targetOpen = energySwitch.active;
-  if (energySwitch.id === "east-switch" && energySwitch.active && !trainingReceiver.charged) {
-    periscope.feedback = "EAST GATE ONLINE // CHARGE RECEIVER TO UNLOCK EXIT";
-  } else if (energySwitch.id === "east-switch" && energySwitch.active) {
+  if (energySwitch.id === "east-switch" && energySwitch.active) {
     periscope.feedback = "EAST GATE ONLINE // TRAINING EXIT OPENING";
   } else {
     periscope.feedback = `${energySwitch.label} ${energySwitch.active ? "ONLINE // DOOR OPENING" : "OFFLINE // DOOR CLOSING"}`;
