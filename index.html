@@ -70,34 +70,41 @@
               <p class="eyebrow"><span class="eyebrow-mark"></span> SECTOR ACCESS // 01-05</p>
               <h2 id="level-select-title">Select a sector</h2>
               <p class="panel-intro">Complete each sector to unlock the next security clearance.</p>
-              <button class="menu-button primary-button" data-level-start="1" type="button">
-                <span class="button-icon play-icon" aria-hidden="true"></span>
-                <span>Level 1 // Training Lab</span>
+              <div class="level-progress-summary">
+                <div><span>MISSION CLEARANCE</span><strong id="level-progress-count">00 / 05 COMPLETE</strong></div>
+                <div class="level-progress-meter" id="level-progress-meter" role="progressbar" aria-label="Levels completed" aria-valuemin="0" aria-valuemax="5" aria-valuenow="0">
+                  <span id="level-progress-fill"></span>
+                </div>
+              </div>
+              <button class="menu-button is-unlocked" id="level-1-button" data-level-start="1" type="button" aria-describedby="level-1-status">
+                <span class="button-icon level-number" aria-hidden="true">01</span>
+                <span class="level-title">Training Lab</span>
+                <span class="level-progress-status" id="level-1-status">READY</span>
                 <span class="button-arrow" aria-hidden="true">↗</span>
               </button>
-              <button class="menu-button" id="level-2-button" data-level-start="2" type="button" disabled>
-                <span class="button-icon" aria-hidden="true">02</span>
-                <span>Level 2 // Prism Transit</span>
-                <span class="level-lock-status" id="level-2-status">LOCKED</span>
+              <button class="menu-button is-locked" id="level-2-button" data-level-start="2" type="button" disabled aria-describedby="level-2-status">
+                <span class="button-icon level-number" aria-hidden="true">02</span>
+                <span class="level-title">Prism Transit</span>
+                <span class="level-progress-status" id="level-2-status">LOCKED</span>
               </button>
-              <button class="menu-button" id="level-3-button" data-level-start="3" type="button" disabled>
-                <span class="button-icon" aria-hidden="true">03</span>
-                <span>Level 3 // Security Zone</span>
-                <span class="level-lock-status" id="level-3-status">LOCKED</span>
+              <button class="menu-button is-locked" id="level-3-button" data-level-start="3" type="button" disabled aria-describedby="level-3-status">
+                <span class="button-icon level-number" aria-hidden="true">03</span>
+                <span class="level-title">Security Zone</span>
+                <span class="level-progress-status" id="level-3-status">LOCKED</span>
               </button>
-              <button class="menu-button" id="level-4-button" data-level-start="4" type="button" disabled>
-                <span class="button-icon" aria-hidden="true">04</span>
-                <span>Level 4 // Reactor Core</span>
-                <span class="level-lock-status" id="level-4-status">LOCKED</span>
+              <button class="menu-button is-locked" id="level-4-button" data-level-start="4" type="button" disabled aria-describedby="level-4-status">
+                <span class="button-icon level-number" aria-hidden="true">04</span>
+                <span class="level-title">Reactor Core</span>
+                <span class="level-progress-status" id="level-4-status">LOCKED</span>
               </button>
-              <button class="menu-button" id="level-5-button" data-level-start="5" type="button" disabled>
-                <span class="button-icon" aria-hidden="true">05</span>
-                <span>Level 5 // Final Escape</span>
-                <span class="level-lock-status" id="level-5-status">LOCKED</span>
+              <button class="menu-button is-locked" id="level-5-button" data-level-start="5" type="button" disabled aria-describedby="level-5-status">
+                <span class="button-icon level-number" aria-hidden="true">05</span>
+                <span class="level-title">Final Escape</span>
+                <span class="level-progress-status" id="level-5-status">LOCKED</span>
               </button>
               <button class="menu-button back-button" data-back-to-menu type="button">
                 <span class="button-icon" aria-hidden="true">←</span>
-                <span>Return to menu</span>
+                <span>Back to main menu</span>
               </button>
             </div>
           </section>

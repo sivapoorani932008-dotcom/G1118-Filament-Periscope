@@ -29,7 +29,8 @@ const levelProgress = {
   1: localStorage.getItem("g1118.level1-complete") === "true",
   2: localStorage.getItem("g1118.level2-complete") === "true",
   3: localStorage.getItem("g1118.level3-complete") === "true",
-  4: localStorage.getItem("g1118.level4-complete") === "true"
+  4: localStorage.getItem("g1118.level4-complete") === "true",
+  5: localStorage.getItem("g1118.level5-complete") === "true"
 };
 let reactorReceiverIndex = 0;
 let reactorSwitchIndex = 0;
@@ -1105,22 +1106,38 @@ function loadLevelLayout(levelId) {
 }
 
 function updateLevelSelectAvailability() {
-  const levelTwoUnlocked = levelProgress[1];
-  const levelThreeUnlocked = levelProgress[2];
-  const levelFourUnlocked = levelProgress[3];
-  const levelFiveUnlocked = levelProgress[4];
-  const levelTwoButton = document.getElementById("level-2-button");
-  const levelThreeButton = document.getElementById("level-3-button");
-  const levelFourButton = document.getElementById("level-4-button");
-  const levelFiveButton = document.getElementById("level-5-button");
-  levelTwoButton.disabled = !levelTwoUnlocked;
-  levelThreeButton.disabled = !levelThreeUnlocked;
-  levelFourButton.disabled = !levelFourUnlocked;
-  levelFiveButton.disabled = !levelFiveUnlocked;
-  document.getElementById("level-2-status").textContent = levelTwoUnlocked ? "UNLOCKED" : "LOCKED";
-  document.getElementById("level-3-status").textContent = levelThreeUnlocked ? "UNLOCKED" : "LOCKED";
-  document.getElementById("level-4-status").textContent = levelFourUnlocked ? "UNLOCKED" : "LOCKED";
-  document.getElementById("level-5-status").textContent = levelFiveUnlocked ? "UNLOCKED" : "LOCKED";
+  let completedCount = 0;
+  for (let levelId = 1; levelId <= 5; levelId += 1) {
+    const button = document.getElementById(`level-${levelId}-button`);
+    const status = document.getElementById(`level-${levelId}-status`);
+    const completed = Boolean(levelProgress[levelId]);
+    const unlocked = levelId === 1 || Boolean(levelProgress[levelId - 1]);
+    let statusText = "LOCKED";
+    if (completed) {
+      statusText = "✓ COMPLETED";
+    } else if (unlocked) {
+      statusText = levelId === 1 ? "READY" : "UNLOCKED";
+    }
+
+    button.disabled = !unlocked;
+    button.classList.toggle("is-locked", !unlocked);
+    button.classList.toggle("is-unlocked", unlocked && !completed);
+    button.classList.toggle("is-completed", completed);
+    button.setAttribute(
+      "aria-label",
+      `${levelDefinitions[levelId].title.replace(" // ", " - ")} - ${statusText.toLowerCase()}`
+    );
+    status.textContent = statusText;
+    if (completed) {
+      completedCount += 1;
+    }
+  }
+
+  document.getElementById("level-progress-count").textContent =
+    `${String(completedCount).padStart(2, "0")} / 05 COMPLETE`;
+  const progressMeter = document.getElementById("level-progress-meter");
+  progressMeter.setAttribute("aria-valuenow", String(completedCount));
+  document.getElementById("level-progress-fill").style.width = `${completedCount / 5 * 100}%`;
 }
 
 function completeCurrentLevel() {
