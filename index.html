@@ -67,7 +67,7 @@
 
           <section class="screen content-screen" id="level-select-screen" aria-labelledby="level-select-title" hidden>
             <div class="content-panel level-select-panel">
-              <p class="eyebrow"><span class="eyebrow-mark"></span> SECTOR ACCESS // 01-04</p>
+              <p class="eyebrow"><span class="eyebrow-mark"></span> SECTOR ACCESS // 01-05</p>
               <h2 id="level-select-title">Select a sector</h2>
               <p class="panel-intro">Complete each sector to unlock the next security clearance.</p>
               <button class="menu-button primary-button" data-level-start="1" type="button">
@@ -89,6 +89,11 @@
                 <span class="button-icon" aria-hidden="true">04</span>
                 <span>Level 4 // Reactor Core</span>
                 <span class="level-lock-status" id="level-4-status">LOCKED</span>
+              </button>
+              <button class="menu-button" id="level-5-button" data-level-start="5" type="button" disabled>
+                <span class="button-icon" aria-hidden="true">05</span>
+                <span>Level 5 // Final Escape</span>
+                <span class="level-lock-status" id="level-5-status">LOCKED</span>
               </button>
               <button class="menu-button back-button" data-back-to-menu type="button">
                 <span class="button-icon" aria-hidden="true">←</span>
@@ -138,8 +143,13 @@
                   <h3>Shut down the reactor</h3>
                   <p>Charge the three receivers in their marked order, then activate COOLANT PURGE, CONTAINMENT and REACTOR SHUTDOWN before each timer expires. The shutdown switch opens the exit.</p>
                 </article>
+                <article class="instruction-card">
+                  <span class="instruction-index">08 / FINAL ESCAPE</span>
+                  <h3>Break out of the facility</h3>
+                  <p>Override security, align all three relay receivers, then cross the timed switch chain. Use cover to evade sentries and escape after the final reactor shutdown.</p>
+                </article>
               </div>
-              <p class="manual-note"><span>!</span> Progression: complete each level to unlock the next sector. Level 4 requires an ordered receiver and timed-switch sequence.</p>
+              <p class="manual-note"><span>!</span> Progression: complete each level to unlock the next sector. Levels 4 and 5 require ordered beam and switch sequences.</p>
               <button class="menu-button back-button" data-back-to-menu type="button">
                 <span class="button-icon" aria-hidden="true">←</span>
                 <span>Return to menu</span>
