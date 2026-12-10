@@ -27,8 +27,14 @@ let activeScreen = "menu";
 let currentLevelId = 1;
 const levelProgress = {
   1: localStorage.getItem("g1118.level1-complete") === "true",
-  2: localStorage.getItem("g1118.level2-complete") === "true"
+  2: localStorage.getItem("g1118.level2-complete") === "true",
+  3: localStorage.getItem("g1118.level3-complete") === "true"
 };
+let reactorReceiverIndex = 0;
+let reactorSwitchIndex = 0;
+let reactorSequenceTimer = 0;
+let reactorShutdown = false;
+const REACTOR_SWITCH_WINDOW = 14;
 let particlesEnabled = true;
 let reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 let animationTime = 0;
@@ -126,7 +132,7 @@ const energySwitches = [
     color: "#b28aff"
   }
 ];
-const trainingReceiver = {
+let trainingReceiver = {
   id: "receiver-r01",
   label: "RECEIVER // R-01",
   x: 796,
@@ -140,6 +146,7 @@ const trainingReceiver = {
   enabled: true,
   kind: "receiver"
 };
+let activeReceivers = [trainingReceiver];
 const trainingLevel = {
   spawnX: WIDTH / 2,
   spawnY: 610,
@@ -213,6 +220,7 @@ const completionStamp = document.getElementById("completion-stamp");
 const continueLevelButton = document.getElementById("continue-level-button");
 const continueLevelLabel = document.getElementById("continue-level-label");
 const retryLevelButton = document.getElementById("retry-level-button");
+const receiverSequenceStatus = document.getElementById("receiver-sequence-status");
 
 document.body.classList.toggle("reduce-motion", reduceMotion);
 
@@ -265,6 +273,12 @@ const levelDefinitions = {
     sector: "SECURITY SECTOR // 03",
     completion: "Both security gates are bypassed. The observation zone is secure.",
     stamp: "SECURITY GRID // BYPASSED"
+  },
+  4: {
+    title: "Level 4 // Reactor Core",
+    sector: "REACTOR SECTOR // 04",
+    completion: "All receiver arrays are aligned. The reactor is shut down and the core is stable.",
+    stamp: "REACTOR CORE // SAFE"
   }
 };
 
@@ -554,10 +568,205 @@ const levelThreeLayout = {
   periscope: { x: -100, y: -100, enabled: false }
 };
 
+const levelFourLayout = {
+  obstacles: [
+    { x: 155, y: 145, width: 140, height: 74, label: "COOLANT CONTROL", kind: "cabinet" },
+    { x: 990, y: 145, width: 142, height: 74, label: "CONTAINMENT ARRAY", kind: "cabinet" },
+    { x: 555, y: 225, width: 170, height: 178, label: "FISSION CORE // HOT", kind: "reactor-core" },
+    { x: 240, y: 450, width: 108, height: 58, label: "SERVICE CONSOLE", kind: "console" },
+    { x: 930, y: 450, width: 108, height: 58, label: "SERVICE CONSOLE", kind: "console" },
+    { x: 875, y: 185, width: 84, height: 58, label: "GLASS ARRAY", kind: "tube" }
+  ],
+  doors: [
+    {
+      id: "reactor-coolant-gate",
+      label: "COOLANT GATE",
+      linkId: "R-01",
+      x: 420,
+      y: 410,
+      width: 22,
+      height: 170,
+      slideX: -72,
+      slideY: 0,
+      openAmount: 0,
+      targetOpen: false
+    },
+    {
+      id: "reactor-containment-gate",
+      label: "CONTAINMENT GATE",
+      linkId: "R-02",
+      x: 860,
+      y: 410,
+      width: 22,
+      height: 170,
+      slideX: 72,
+      slideY: 0,
+      openAmount: 0,
+      targetOpen: false
+    },
+    {
+      id: "training-exit",
+      label: "REACTOR AIRLOCK",
+      linkId: "X-04",
+      x: 1212,
+      y: ROOM_WALL,
+      width: 34,
+      height: HEIGHT - ROOM_WALL * 2,
+      slideX: 72,
+      slideY: 0,
+      openAmount: 0,
+      targetOpen: false
+    }
+  ],
+  switches: [
+    {
+      id: "coolant-purge",
+      label: "COOLANT PURGE",
+      x: 220,
+      y: 560,
+      doorId: "reactor-coolant-gate",
+      range: 82,
+      active: false,
+      color: "#7ce9ff",
+      order: 1
+    },
+    {
+      id: "containment-lock",
+      label: "CONTAINMENT",
+      x: 640,
+      y: 560,
+      doorId: "reactor-containment-gate",
+      range: 82,
+      active: false,
+      color: "#ffc276",
+      order: 2
+    },
+    {
+      id: "reactor-shutdown",
+      label: "REACTOR SHUTDOWN",
+      x: 1060,
+      y: 560,
+      doorId: "training-exit",
+      range: 88,
+      active: false,
+      color: "#ff8b72",
+      order: 3
+    }
+  ],
+  receivers: [
+    {
+      id: "receiver-r04-a",
+      label: "RECEIVER // R-04A",
+      x: 830,
+      y: 293,
+      width: 24,
+      height: 42,
+      charge: 0,
+      chargeTime: 0.85,
+      illuminated: false,
+      charged: false,
+      enabled: true,
+      kind: "receiver"
+    },
+    {
+      id: "receiver-r04-b",
+      label: "RECEIVER // R-04B",
+      x: 690,
+      y: 500,
+      width: 24,
+      height: 42,
+      charge: 0,
+      chargeTime: 0.85,
+      illuminated: false,
+      charged: false,
+      enabled: true,
+      kind: "receiver"
+    },
+    {
+      id: "receiver-r04-c",
+      label: "RECEIVER // R-04C",
+      x: 420,
+      y: 200,
+      width: 24,
+      height: 42,
+      charge: 0,
+      chargeTime: 0.85,
+      illuminated: false,
+      charged: false,
+      enabled: true,
+      kind: "receiver"
+    }
+  ],
+  training: {
+    spawnX: 640,
+    spawnY: 610,
+    exitX: 1190,
+    exitY: 360,
+    exitRange: 36,
+    completed: false
+  },
+  anodes: [
+    { id: "glass-anode-a", x: 278, y: 324, width: 50, height: 68, damage: 28, label: "GLASS ANODE // OVERHEAT" },
+    { id: "glass-anode-b", x: 968, y: 324, width: 50, height: 68, damage: 28, label: "GLASS ANODE // OVERHEAT" },
+    { id: "glass-anode-c", x: 476, y: 438, width: 50, height: 68, damage: 28, label: "GLASS ANODE // OVERHEAT" },
+    { id: "glass-anode-d", x: 754, y: 438, width: 50, height: 68, damage: 28, label: "GLASS ANODE // OVERHEAT" }
+  ],
+  lasers: [
+    {
+      id: "reactor-flux-a",
+      x: 72,
+      y: 252,
+      width: 420,
+      height: 10,
+      period: 5.2,
+      activeDuration: 3.2,
+      phase: 0.4,
+      motionAxis: "y",
+      motionRange: 26,
+      motionPeriod: 3.4,
+      damage: 30,
+      label: "REACTOR FLUX // NORTH LANE"
+    },
+    {
+      id: "reactor-flux-b",
+      x: 788,
+      y: 252,
+      width: 420,
+      height: 10,
+      period: 4.7,
+      activeDuration: 2.8,
+      phase: 1.8,
+      motionAxis: "y",
+      motionRange: 24,
+      motionPeriod: 3.8,
+      damage: 30,
+      label: "REACTOR FLUX // EAST LANE"
+    },
+    {
+      id: "reactor-flux-c",
+      x: 360,
+      y: 408,
+      width: 560,
+      height: 10,
+      period: 5.5,
+      activeDuration: 3.1,
+      phase: 2.6,
+      motionAxis: "y",
+      motionRange: 22,
+      motionPeriod: 4.2,
+      damage: 30,
+      label: "REACTOR FLUX // CORE LANE"
+    }
+  ],
+  sentries: [],
+  periscope: { x: 640, y: 314, enabled: true }
+};
+
 const levelLayouts = {
   1: levelOneLayout,
   2: levelTwoLayout,
-  3: levelThreeLayout
+  3: levelThreeLayout,
+  4: levelFourLayout
 };
 
 function replaceEntities(target, replacements) {
@@ -576,7 +785,11 @@ function loadLevelLayout(levelId) {
   replaceEntities(anodeHazards, layout.anodes);
   replaceEntities(laserZones, layout.lasers);
   replaceEntities(securitySentries, layout.sentries);
-  Object.assign(trainingReceiver, layout.receiver);
+  activeReceivers = copyEntities(layout.receivers || [layout.receiver]);
+  if (activeReceivers.length === 0) {
+    throw new Error(`Level ${levelId} must define at least one receiver.`);
+  }
+  trainingReceiver = activeReceivers[0];
   Object.assign(trainingLevel, layout.training);
   periscope.x = layout.periscope.x;
   periscope.y = layout.periscope.y;
@@ -590,21 +803,25 @@ function loadLevelLayout(levelId) {
 function updateLevelSelectAvailability() {
   const levelTwoUnlocked = levelProgress[1];
   const levelThreeUnlocked = levelProgress[2];
+  const levelFourUnlocked = levelProgress[3];
   const levelTwoButton = document.getElementById("level-2-button");
   const levelThreeButton = document.getElementById("level-3-button");
+  const levelFourButton = document.getElementById("level-4-button");
   levelTwoButton.disabled = !levelTwoUnlocked;
   levelThreeButton.disabled = !levelThreeUnlocked;
+  levelFourButton.disabled = !levelFourUnlocked;
   document.getElementById("level-2-status").textContent = levelTwoUnlocked ? "UNLOCKED" : "LOCKED";
   document.getElementById("level-3-status").textContent = levelThreeUnlocked ? "UNLOCKED" : "LOCKED";
+  document.getElementById("level-4-status").textContent = levelFourUnlocked ? "UNLOCKED" : "LOCKED";
 }
 
 function completeCurrentLevel() {
   trainingLevel.completed = true;
-  if (currentLevelId < 3) {
+  if (currentLevelId < 4) {
     levelProgress[currentLevelId] = true;
     localStorage.setItem(`g1118.level${currentLevelId}-complete`, "true");
   } else {
-    localStorage.setItem("g1118.level3-complete", "true");
+    localStorage.setItem("g1118.level4-complete", "true");
   }
   updateLevelSelectAvailability();
 
@@ -615,8 +832,8 @@ function completeCurrentLevel() {
   completionStamp.textContent = definition.stamp;
   retryLevelButton.querySelector("span:nth-child(2)").textContent = `Replay Level ${currentLevelId}`;
   const nextLevel = currentLevelId + 1;
-  continueLevelButton.hidden = nextLevel > 3;
-  if (nextLevel <= 3) {
+  continueLevelButton.hidden = nextLevel > 4;
+  if (nextLevel <= 4) {
     continueLevelLabel.textContent = `Continue to Level ${nextLevel}`;
   }
   showScreen("completed");
@@ -638,16 +855,23 @@ function showScreen(name) {
 // Draw a top-down chamber, using a clear cross-corridor to guide exploration.
 function drawLaboratory(time) {
   const securityZone = currentLevelId === 3;
+  const reactorZone = currentLevelId === 4;
   const background = context.createLinearGradient(0, 0, WIDTH, HEIGHT);
-  background.addColorStop(0, securityZone ? "#09151d" : "#101d32");
-  background.addColorStop(0.5, securityZone ? "#050b13" : "#080f20");
-  background.addColorStop(1, securityZone ? "#10111c" : "#17112c");
+  background.addColorStop(0, reactorZone ? "#211516" : securityZone ? "#09151d" : "#101d32");
+  background.addColorStop(0.5, reactorZone ? "#0e0b0d" : securityZone ? "#050b13" : "#080f20");
+  background.addColorStop(1, reactorZone ? "#1c1112" : securityZone ? "#10111c" : "#17112c");
   context.fillStyle = background;
   context.fillRect(0, 0, WIDTH, HEIGHT);
 
   const roomGlow = context.createRadialGradient(640, 360, 40, 640, 360, 720);
-  roomGlow.addColorStop(0, securityZone ? "rgba(37, 112, 91, 0.13)" : "rgba(56, 108, 158, 0.17)");
-  roomGlow.addColorStop(0.7, securityZone ? "rgba(25, 71, 66, 0.06)" : "rgba(32, 54, 104, 0.08)");
+  roomGlow.addColorStop(
+    0,
+    reactorZone ? "rgba(202, 91, 42, 0.18)" : securityZone ? "rgba(37, 112, 91, 0.13)" : "rgba(56, 108, 158, 0.17)"
+  );
+  roomGlow.addColorStop(
+    0.7,
+    reactorZone ? "rgba(115, 44, 30, 0.08)" : securityZone ? "rgba(25, 71, 66, 0.06)" : "rgba(32, 54, 104, 0.08)"
+  );
   roomGlow.addColorStop(1, "rgba(8, 13, 30, 0)");
   context.fillStyle = roomGlow;
   context.fillRect(0, 0, WIDTH, HEIGHT);
@@ -655,6 +879,8 @@ function drawLaboratory(time) {
   drawFloorAndCorridors();
   if (securityZone) {
     drawSecurityFloorGuides();
+  } else if (reactorZone) {
+    drawReactorFloorGuides();
   }
   drawRoomWalls();
   drawEnergyConduits(time);
@@ -843,11 +1069,21 @@ function drawEnergySwitches(time) {
       const isLockedEastGate = isReceiverGateLocked(energySwitch);
       const isUnderSecurityScan = currentLevelId === 3 &&
         securitySentries.some((sentry) => sentry.detecting);
+      const nextReactorSwitch = energySwitches[reactorSwitchIndex];
+      const reactorAction = reactorReceiverIndex < activeReceivers.length
+        ? `LOCKED // CHARGE ${activeReceivers[reactorReceiverIndex].label.replace("RECEIVER // ", "")}`
+        : reactorShutdown
+          ? "REACTOR // SHUT DOWN"
+          : energySwitch === nextReactorSwitch
+            ? `E // ACTIVATE${reactorSwitchIndex > 0 ? ` // ${Math.ceil(reactorSequenceTimer)}S` : ""}`
+            : `ORDER // ${nextReactorSwitch ? nextReactorSwitch.label : "COMPLETE"}`;
       const action = isUnderSecurityScan
         ? "SCAN // HIDE IN COVER"
-        : isLockedEastGate
-          ? `LOCKED // CHARGE R-0${currentLevelId}`
-          : active ? "E // CLOSE" : "E // ACTIVATE";
+        : currentLevelId === 4
+          ? reactorAction
+          : isLockedEastGate
+            ? `LOCKED // CHARGE R-0${currentLevelId}`
+            : active ? "E // CLOSE" : "E // ACTIVATE";
       const prompt = `${action} ${label}`;
       context.font = "9px Consolas, monospace";
       const promptWidth = context.measureText(prompt).width + 18;
@@ -893,15 +1129,18 @@ function drawTrainingExitMarker(time) {
   context.restore();
 }
 
-function drawTrainingReceiver(time) {
-  const receiver = trainingReceiver;
+function drawTrainingReceiver(receiver, time) {
   if (!receiver.enabled) {
     return;
   }
   const centerX = receiver.x + receiver.width / 2;
   const centerY = receiver.y + receiver.height / 2;
   const lit = receiver.illuminated || receiver.charged;
-  const color = receiver.charged ? "#83ffe4" : lit ? "#e5ffff" : "#65d9ee";
+  const isNextReactorReceiver = currentLevelId === 4 &&
+    activeReceivers[reactorReceiverIndex] === receiver;
+  const color = receiver.charged
+    ? "#83ffe4"
+    : lit ? "#e5ffff" : isNextReactorReceiver ? "#ffc276" : "#65d9ee";
   const charge = Math.min(1, receiver.charge / receiver.chargeTime);
 
   context.save();
@@ -928,7 +1167,7 @@ function drawTrainingReceiver(time) {
 
   context.fillStyle = "rgba(4, 10, 20, 0.96)";
   context.fillRect(receiver.x - 3, receiver.y + receiver.height + 4, receiver.width + 6, 4);
-  context.fillStyle = receiver.charged ? "#83ffe4" : "#5cecff";
+  context.fillStyle = receiver.charged ? "#83ffe4" : color;
   context.fillRect(receiver.x - 3, receiver.y + receiver.height + 4, (receiver.width + 6) * charge, 4);
   context.fillStyle = color;
   context.font = "8px Consolas, monospace";
@@ -937,7 +1176,7 @@ function drawTrainingReceiver(time) {
   context.fillStyle = "#b9dbe8";
   context.font = "7px Consolas, monospace";
   context.fillText(
-    receiver.charged ? "CHARGED" : lit ? "CHARGING" : "STANDBY",
+    receiver.charged ? "CHARGED" : lit ? "CHARGING" : isNextReactorReceiver ? "NEXT IN SEQUENCE" : "STANDBY",
     centerX,
     receiver.y + receiver.height + 18
   );
@@ -961,6 +1200,9 @@ function updateDoors(deltaSeconds) {
 }
 
 function isLaserActive(zone, time) {
+  if (currentLevelId === 4 && reactorShutdown) {
+    return false;
+  }
   return ((time / 1000 + zone.phase) % zone.period) < zone.activeDuration;
 }
 
@@ -975,15 +1217,18 @@ function getLaserRectangle(zone, time) {
 }
 
 function drawHazards(time) {
+  const reactorStable = currentLevelId === 4 && reactorShutdown;
   for (const zone of laserZones) {
     const active = isLaserActive(zone, time);
     const { x, y, width, height } = getLaserRectangle(zone, time);
     const { label } = zone;
-    const color = active ? "#ff5975" : "#f2b85c";
+    const color = reactorStable ? "#73e9c2" : active ? "#ff5975" : "#f2b85c";
     const pulse = reduceMotion ? 0.65 : 0.42 + (Math.sin(time * 0.008) + 1) * 0.18;
 
     context.save();
-    context.fillStyle = active ? "rgba(255, 54, 91, 0.10)" : "rgba(231, 160, 76, 0.055)";
+    context.fillStyle = reactorStable
+      ? "rgba(80, 219, 174, 0.035)"
+      : active ? "rgba(255, 54, 91, 0.10)" : "rgba(231, 160, 76, 0.055)";
     context.fillRect(x, y - 10, width, height + 20);
     context.strokeStyle = active ? "rgba(255, 94, 120, 0.55)" : "rgba(231, 177, 91, 0.34)";
     context.setLineDash([6, 8]);
@@ -1039,7 +1284,11 @@ function drawHazards(time) {
     context.fillStyle = color;
     context.font = "8px Consolas, monospace";
     context.textAlign = "center";
-    context.fillText(`${label} // ${active ? "ACTIVE" : "DORMANT"}`, x + width / 2, y - 13);
+    context.fillText(
+      `${label} // ${reactorStable ? "STABLE" : active ? "ACTIVE" : "DORMANT"}`,
+      x + width / 2,
+      y - 13
+    );
     context.restore();
   }
 
@@ -1050,17 +1299,17 @@ function drawHazards(time) {
     const centerY = y + height / 2;
     context.save();
 
-    context.fillStyle = "rgba(255, 104, 76, 0.055)";
+    context.fillStyle = reactorStable ? "rgba(80, 219, 174, 0.035)" : "rgba(255, 104, 76, 0.055)";
     context.fillRect(x - 9, y - 9, width + 18, height + 18);
-    context.strokeStyle = "rgba(255, 144, 96, 0.48)";
+    context.strokeStyle = reactorStable ? "rgba(115, 233, 194, 0.42)" : "rgba(255, 144, 96, 0.48)";
     context.setLineDash([4, 5]);
     context.strokeRect(x - 7, y - 7, width + 14, height + 14);
     context.setLineDash([]);
 
     context.fillStyle = "rgba(13, 20, 34, 0.96)";
-    context.strokeStyle = "#ffab77";
+    context.strokeStyle = reactorStable ? "#73e9c2" : "#ffab77";
     context.lineWidth = 1.5;
-    context.shadowColor = "#ff795f";
+    context.shadowColor = reactorStable ? "#73e9c2" : "#ff795f";
     context.shadowBlur = 10;
     context.beginPath();
     context.roundRect(x + 11, y + 4, width - 22, height - 8, 9);
@@ -1069,9 +1318,9 @@ function drawHazards(time) {
     context.shadowBlur = 0;
 
     const glass = context.createLinearGradient(x + 12, y, x + width - 12, y);
-    glass.addColorStop(0, "rgba(255, 117, 91, 0.18)");
-    glass.addColorStop(0.5, `rgba(255, 196, 132, ${pulse})`);
-    glass.addColorStop(1, "rgba(255, 117, 91, 0.18)");
+    glass.addColorStop(0, reactorStable ? "rgba(115, 233, 194, 0.12)" : "rgba(255, 117, 91, 0.18)");
+    glass.addColorStop(0.5, reactorStable ? `rgba(115, 233, 194, ${pulse * 0.48})` : `rgba(255, 196, 132, ${pulse})`);
+    glass.addColorStop(1, reactorStable ? "rgba(115, 233, 194, 0.12)" : "rgba(255, 117, 91, 0.18)");
     context.fillStyle = glass;
     context.fillRect(x + 15, y + 10, width - 30, height - 20);
     context.strokeStyle = "#ffd7a0";
@@ -1083,11 +1332,11 @@ function drawHazards(time) {
     context.stroke();
     context.globalAlpha = 1;
 
-    context.fillStyle = "#ffcc8e";
+    context.fillStyle = reactorStable ? "#a5ffe2" : "#ffcc8e";
     context.font = "8px Consolas, monospace";
     context.textAlign = "center";
-    context.fillText(label, centerX, y - 13);
-    context.fillStyle = "#ff775f";
+    context.fillText(`${label} // ${reactorStable ? "STABLE" : "OVERHEAT"}`, centerX, y - 13);
+    context.fillStyle = reactorStable ? "#73e9c2" : "#ff775f";
     context.font = "bold 9px Consolas, monospace";
     context.fillText("!", centerX, centerY + 3);
     context.restore();
@@ -1224,6 +1473,7 @@ function damagePlayer(amount, source) {
 }
 
 function updateThreats(deltaSeconds) {
+  const reactorStable = currentLevelId === 4 && reactorShutdown;
   player.invincibilityTimer = Math.max(0, player.invincibilityTimer - deltaSeconds);
   player.damageAnimationTimer = Math.max(0, player.damageAnimationTimer - deltaSeconds);
   player.damageMessageTimer = Math.max(0, player.damageMessageTimer - deltaSeconds);
@@ -1233,7 +1483,7 @@ function updateThreats(deltaSeconds) {
     const touchingSentry = securitySentries.find((sentry) =>
       Math.hypot(player.x - sentry.x, player.y - sentry.y) < PLAYER_RADIUS + sentry.radius
     );
-    const touchingAnode = anodeHazards.find((anode) =>
+    const touchingAnode = reactorStable ? null : anodeHazards.find((anode) =>
       circleIntersectsRect(player.x, player.y, PLAYER_RADIUS, anode)
     );
     const touchingLaser = laserZones.find((zone) =>
@@ -1255,7 +1505,7 @@ function updateThreats(deltaSeconds) {
     alert = player.damageMessage;
   } else if (securitySentries.some((sentry) => sentry.detecting)) {
     alert = "SECURITY SCAN // BREAK LINE OF SIGHT";
-  } else if (anodeHazards.some((anode) =>
+  } else if (!reactorStable && anodeHazards.some((anode) =>
     Math.hypot(player.x - (anode.x + anode.width / 2), player.y - (anode.y + anode.height / 2)) < 100
   )) {
     alert = "THERMAL WARNING // OVERHEATING ANODE";
@@ -1277,10 +1527,11 @@ function updateThreats(deltaSeconds) {
 
 function drawFloorAndCorridors() {
   const securityZone = currentLevelId === 3;
+  const reactorZone = currentLevelId === 4;
   const floor = context.createLinearGradient(0, ROOM_WALL, 0, HEIGHT - ROOM_WALL);
-  floor.addColorStop(0, securityZone ? "#0a171c" : "#101d30");
-  floor.addColorStop(0.52, securityZone ? "#081117" : "#0b1728");
-  floor.addColorStop(1, securityZone ? "#0d151b" : "#11162a");
+  floor.addColorStop(0, reactorZone ? "#1a1212" : securityZone ? "#0a171c" : "#101d30");
+  floor.addColorStop(0.52, reactorZone ? "#110d0e" : securityZone ? "#081117" : "#0b1728");
+  floor.addColorStop(1, reactorZone ? "#1b1110" : securityZone ? "#0d151b" : "#11162a");
   context.fillStyle = floor;
   context.fillRect(ROOM_WALL, ROOM_WALL, WIDTH - ROOM_WALL * 2, HEIGHT - ROOM_WALL * 2);
 
@@ -1297,11 +1548,19 @@ function drawFloorAndCorridors() {
   verticalCorridor.addColorStop(1, "rgba(38, 101, 135, 0.015)");
   context.fillStyle = verticalCorridor;
   context.fillRect(384, ROOM_WALL, 512, HEIGHT - ROOM_WALL * 2);
-  context.fillStyle = securityZone ? "rgba(58, 119, 90, 0.045)" : "rgba(74, 124, 166, 0.055)";
+  context.fillStyle = reactorZone
+    ? "rgba(194, 87, 47, 0.055)"
+    : securityZone
+      ? "rgba(58, 119, 90, 0.045)"
+      : "rgba(74, 124, 166, 0.055)";
   context.fillRect(ROOM_WALL, 290, WIDTH - ROOM_WALL * 2, 150);
 
   // Floor tiles and lane markings give the player clear spatial reference.
-  context.strokeStyle = securityZone ? "rgba(97, 158, 133, 0.055)" : "rgba(115, 163, 193, 0.075)";
+  context.strokeStyle = reactorZone
+    ? "rgba(219, 133, 84, 0.055)"
+    : securityZone
+      ? "rgba(97, 158, 133, 0.055)"
+      : "rgba(115, 163, 193, 0.075)";
   context.lineWidth = 1;
   for (let x = 80; x < WIDTH; x += 80) {
     context.beginPath();
@@ -1317,7 +1576,11 @@ function drawFloorAndCorridors() {
   }
 
   context.setLineDash([9, 12]);
-  context.strokeStyle = securityZone ? "rgba(109, 217, 171, 0.11)" : "rgba(107, 195, 217, 0.16)";
+  context.strokeStyle = reactorZone
+    ? "rgba(255, 171, 105, 0.13)"
+    : securityZone
+      ? "rgba(109, 217, 171, 0.11)"
+      : "rgba(107, 195, 217, 0.16)";
   context.beginPath();
   context.moveTo(414, ROOM_WALL + 8);
   context.lineTo(414, HEIGHT - ROOM_WALL - 8);
@@ -1330,16 +1593,24 @@ function drawFloorAndCorridors() {
   context.stroke();
   context.setLineDash([]);
 
-  context.fillStyle = securityZone ? "rgba(111, 190, 151, 0.36)" : "rgba(150, 203, 222, 0.3)";
+  context.fillStyle = reactorZone
+    ? "rgba(255, 177, 115, 0.4)"
+    : securityZone
+      ? "rgba(111, 190, 151, 0.36)"
+      : "rgba(150, 203, 222, 0.3)";
   context.font = "9px Consolas, monospace";
   context.textAlign = "left";
   context.fillText(
-    securityZone ? "SECURITY TRANSIT // S-03" : "MAIN ACCESS CORRIDOR // A-01",
+    reactorZone
+      ? "REACTOR SERVICE DECK // R-04"
+      : securityZone
+        ? "SECURITY TRANSIT // S-03"
+        : "MAIN ACCESS CORRIDOR // A-01",
     432,
     64
   );
-  context.fillText(securityZone ? "PATROL WING" : "WEST LAB", 72, 320);
-  context.fillText(securityZone ? "SENTRY WING" : "EAST LAB", 1090, 320);
+  context.fillText(reactorZone ? "COOLANT WING" : securityZone ? "PATROL WING" : "WEST LAB", 72, 320);
+  context.fillText(reactorZone ? "CONTAINMENT WING" : securityZone ? "SENTRY WING" : "EAST LAB", 1090, 320);
   context.restore();
 }
 
@@ -1369,11 +1640,37 @@ function drawSecurityFloorGuides() {
   context.restore();
 }
 
+function drawReactorFloorGuides() {
+  context.save();
+  context.fillStyle = "rgba(6, 6, 8, 0.18)";
+  context.fillRect(ROOM_WALL, ROOM_WALL, WIDTH - ROOM_WALL * 2, HEIGHT - ROOM_WALL * 2);
+  context.strokeStyle = "rgba(255, 133, 73, 0.18)";
+  context.lineWidth = 2;
+  for (const radius of [108, 146, 190]) {
+    context.beginPath();
+    context.arc(640, 314, radius, 0, Math.PI * 2);
+    context.stroke();
+  }
+  context.strokeStyle = "rgba(255, 189, 121, 0.24)";
+  context.setLineDash([14, 12]);
+  context.strokeRect(54, 574, WIDTH - 108, 78);
+  context.setLineDash([]);
+  context.fillStyle = "rgba(255, 188, 130, 0.62)";
+  context.font = "9px Consolas, monospace";
+  context.textAlign = "left";
+  context.fillText("HOT ZONE // KEEP CLEAR OF GLASS ANODES", 66, 600);
+  context.fillStyle = "rgba(173, 220, 226, 0.46)";
+  context.textAlign = "right";
+  context.fillText("SERVICE CATWALK // SWITCH ROUTE", WIDTH - 66, 638);
+  context.restore();
+}
+
 function drawRoomWalls() {
+  const reactorZone = currentLevelId === 4;
   const wall = context.createLinearGradient(0, 0, WIDTH, HEIGHT);
-  wall.addColorStop(0, "#26394e");
-  wall.addColorStop(0.5, "#15243a");
-  wall.addColorStop(1, "#302747");
+  wall.addColorStop(0, reactorZone ? "#3d2c2b" : "#26394e");
+  wall.addColorStop(0.5, reactorZone ? "#211a20" : "#15243a");
+  wall.addColorStop(1, reactorZone ? "#493027" : "#302747");
   context.fillStyle = wall;
   context.fillRect(0, 0, WIDTH, ROOM_WALL);
   context.fillRect(0, HEIGHT - ROOM_WALL, WIDTH, ROOM_WALL);
@@ -1422,9 +1719,10 @@ function drawRoomWalls() {
 }
 
 function drawEnergyConduits(time) {
+  const reactorZone = currentLevelId === 4;
   const conduits = [
-    { x: 21, start: 72, end: HEIGHT - 72, color: "#5fe5ee" },
-    { x: WIDTH - 21, start: 72, end: HEIGHT - 72, color: "#b28aff" }
+    { x: 21, start: 72, end: HEIGHT - 72, color: reactorZone ? "#ff9b61" : "#5fe5ee" },
+    { x: WIDTH - 21, start: 72, end: HEIGHT - 72, color: reactorZone ? "#ffc16b" : "#b28aff" }
   ];
 
   for (const conduit of conduits) {
@@ -1501,13 +1799,15 @@ function drawAmbientEffects(time) {
 function drawEquipment(time) {
   for (const obstacle of obstacles) {
     const { x, y, width, height } = obstacle;
-    const accent = obstacle.kind === "core"
-      ? "#8af7ed"
-      : obstacle.kind === "tube"
-        ? "#ae89ff"
-        : obstacle.kind === "cover"
-          ? "#70edb0"
-          : "#71cbe9";
+    const accent = obstacle.kind === "reactor-core"
+      ? "#ffb36b"
+      : obstacle.kind === "core"
+        ? "#8af7ed"
+        : obstacle.kind === "tube"
+          ? "#ae89ff"
+          : obstacle.kind === "cover"
+            ? "#70edb0"
+            : "#71cbe9";
 
     context.fillStyle = "rgba(0, 0, 0, 0.34)";
     context.beginPath();
@@ -1530,7 +1830,39 @@ function drawEquipment(time) {
     context.fillRect(x + 10, y + 8, Math.min(42, width - 20), 2);
     context.shadowBlur = 0;
 
-    if (obstacle.kind === "core") {
+    if (obstacle.kind === "reactor-core") {
+      const centerX = x + width / 2;
+      const centerY = y + height / 2;
+      const glow = context.createRadialGradient(centerX, centerY, 8, centerX, centerY, 94);
+      glow.addColorStop(0, "rgba(255, 227, 151, 0.88)");
+      glow.addColorStop(0.28, "rgba(255, 125, 62, 0.5)");
+      glow.addColorStop(1, "rgba(181, 54, 35, 0)");
+      context.fillStyle = glow;
+      context.beginPath();
+      context.arc(centerX, centerY, 94, 0, Math.PI * 2);
+      context.fill();
+      context.strokeStyle = "rgba(255, 181, 103, 0.88)";
+      context.lineWidth = 3;
+      context.beginPath();
+      context.arc(centerX, centerY, 56, 0, Math.PI * 2);
+      context.stroke();
+      context.strokeStyle = "rgba(255, 218, 147, 0.72)";
+      context.lineWidth = 2;
+      context.beginPath();
+      context.arc(centerX, centerY, 72, time * 0.00028, time * 0.00028 + Math.PI * 1.55);
+      context.stroke();
+      context.fillStyle = "#fff0c1";
+      context.shadowColor = "#ff7a47";
+      context.shadowBlur = reduceMotion ? 4 : 15;
+      context.beginPath();
+      context.arc(centerX, centerY, 23 + (reduceMotion ? 0 : Math.sin(time * 0.006) * 2), 0, Math.PI * 2);
+      context.fill();
+      context.shadowBlur = 0;
+      context.fillStyle = "#ffe4bb";
+      context.font = "8px Consolas, monospace";
+      context.textAlign = "center";
+      context.fillText(reactorShutdown ? "CORE // STABLE" : "CORE // CRITICAL", centerX, y + height - 14);
+    } else if (obstacle.kind === "core") {
       const centerX = x + width / 2;
       const centerY = y + height / 2 - 2;
       const glow = context.createRadialGradient(centerX, centerY, 2, centerX, centerY, 43);
@@ -1671,7 +2003,7 @@ function getBeamEndpoint(angle) {
   }
 
   for (const obstacle of getCollisionObjects(true)) {
-    if (obstacle.kind === "core") {
+    if (obstacle.kind === "core" || obstacle.kind === "reactor-core") {
       continue;
     }
     recordHit(
@@ -1680,14 +2012,15 @@ function getBeamEndpoint(angle) {
       obstacle
     );
   }
-  if (trainingReceiver.enabled) {
-    if (trainingReceiver.enabled) {
-      recordHit(
-        getRayRectangleDistance(periscope.x, periscope.y, directionX, directionY, trainingReceiver),
-        "receiver",
-        trainingReceiver
-      );
+  for (const receiver of activeReceivers) {
+    if (!receiver.enabled) {
+      continue;
     }
+    recordHit(
+      getRayRectangleDistance(periscope.x, periscope.y, directionX, directionY, receiver),
+      "receiver",
+      receiver
+    );
   }
 
   return {
@@ -1940,7 +2273,7 @@ function drawPeriscope(time) {
     const mirrorDegrees = Math.round(normalizeAngle(periscope.mirrorAngle) * 180 / Math.PI);
     const beamDegrees = Math.round(outputAngle * 180 / Math.PI);
     const contact = beamEnd.hitObject ? beamEnd.hitObject.label : beamEnd.hitType.toUpperCase();
-    const panelX = 28;
+    const panelX = currentLevelId === 4 ? WIDTH - 308 : 28;
     context.fillStyle = "rgba(5, 13, 28, 0.9)";
     context.strokeStyle = "rgba(111, 226, 238, 0.42)";
     context.beginPath();
@@ -2016,13 +2349,109 @@ function updatePeriscope(deltaSeconds) {
   }
 }
 
+function resetReactorSwitchSequence() {
+  const completedSwitches = reactorSwitchIndex;
+  reactorSwitchIndex = 0;
+  reactorSequenceTimer = 0;
+  reactorShutdown = false;
+  for (let index = 0; index < energySwitches.length; index += 1) {
+    const energySwitch = energySwitches[index];
+    energySwitch.active = index < completedSwitches;
+    const door = getDoorForSwitch(energySwitch);
+    if (door) {
+      door.targetOpen = energySwitch.active;
+    }
+  }
+}
+
+function updateReactorReceivers(deltaSeconds) {
+  const beamEnd = periscope.active
+    ? getBeamEndpoint(normalizeAngle(periscope.mirrorAngle * 2))
+    : null;
+  const targetReceiver = activeReceivers[reactorReceiverIndex];
+  for (const receiver of activeReceivers) {
+    receiver.illuminated = Boolean(
+      targetReceiver && beamEnd && beamEnd.hitObject === receiver && receiver === targetReceiver
+    );
+  }
+
+  if (targetReceiver) {
+    targetReceiver.charge = targetReceiver.illuminated
+      ? Math.min(targetReceiver.chargeTime, targetReceiver.charge + deltaSeconds)
+      : Math.max(0, targetReceiver.charge - deltaSeconds * 0.8);
+    if (targetReceiver.charge >= targetReceiver.chargeTime) {
+      targetReceiver.charged = true;
+      reactorReceiverIndex += 1;
+      const nextReceiver = activeReceivers[reactorReceiverIndex];
+      periscope.feedback = nextReceiver
+        ? `${targetReceiver.label} CHARGED // NEXT ${nextReceiver.label}`
+        : "ALL RECEIVERS CHARGED // TIMED SWITCH SEQUENCE READY";
+      periscope.feedbackTimer = 2.5;
+      setPeriscopeHint(periscope.feedback);
+    }
+  }
+
+  const chargedCount = activeReceivers.filter((receiver) => receiver.charged).length;
+  receiverSequenceStatus.textContent = `RECEIVERS // ${chargedCount}/${activeReceivers.length} CHARGED`;
+}
+
 function updateTrainingLevel(deltaSeconds) {
   if (activeScreen !== "play" || trainingLevel.completed) {
     return;
   }
 
   let objective;
-  if (currentLevelId === 3) {
+  if (currentLevelId === 4) {
+    updateReactorReceivers(deltaSeconds);
+    if (reactorReceiverIndex === activeReceivers.length) {
+      if (reactorSwitchIndex > 0 && reactorSwitchIndex < energySwitches.length) {
+        reactorSequenceTimer = Math.max(0, reactorSequenceTimer - deltaSeconds);
+        if (reactorSequenceTimer === 0) {
+          resetReactorSwitchSequence();
+          periscope.feedback = "SWITCH WINDOW EXPIRED // SEQUENCE RESET TO COOLANT PURGE";
+          periscope.feedbackTimer = 2.5;
+        }
+      }
+
+      const nextSwitch = energySwitches[reactorSwitchIndex];
+      trainingExitDoor.targetOpen = reactorShutdown;
+      if (nextSwitch) {
+        const step = activeReceivers.length + reactorSwitchIndex + 1;
+        const timerText = reactorSwitchIndex > 0
+          ? ` // ${Math.ceil(reactorSequenceTimer)}S WINDOW`
+          : "";
+        objective = `${step}/7 // ACTIVATE ${nextSwitch.label} IN ORDER${timerText}.`;
+      } else {
+        objective = "7/7 // REACTOR SHUT DOWN. REACH THE REACTOR AIRLOCK.";
+      }
+
+      const nearbySwitch = getNearbySwitch();
+      const expectedSwitch = energySwitches[reactorSwitchIndex];
+      if (nearbySwitch && nearbySwitch === expectedSwitch) {
+        setPeriscopeHint(
+          `In range — press E to activate ${expectedSwitch.label}.`
+        );
+      } else if (nearbySwitch && expectedSwitch) {
+        setPeriscopeHint(`Sequence active — proceed to ${expectedSwitch.label}.`);
+      } else if (reactorSwitchIndex < energySwitches.length) {
+        setPeriscopeHint(
+          reactorSwitchIndex > 0
+            ? `Reach ${energySwitches[reactorSwitchIndex].label} before the ${Math.ceil(reactorSequenceTimer)} second window closes.`
+            : `Switch sequence: ${energySwitches.map((item) => item.label).join(" → ")}.`
+        );
+      } else {
+        setPeriscopeHint("Reactor shutdown confirmed — reach the exit at the east wall.");
+      }
+    } else {
+      const targetReceiver = activeReceivers[reactorReceiverIndex];
+      objective = `${reactorReceiverIndex + 1}/7 // ALIGN THE BEAM TO ${targetReceiver.label}.`;
+      setPeriscopeHint(
+        periscope.active
+          ? `Rotate the linked mirror to receiver ${targetReceiver.label}. Hold the beam until charged.`
+          : "Approach the reactor core and press E to link the rotating periscope."
+      );
+    }
+  } else if (currentLevelId === 3) {
     const activeSwitchCount = energySwitches.filter((energySwitch) => energySwitch.active).length;
     trainingExitDoor.targetOpen = activeSwitchCount === energySwitches.length;
     if (activeSwitchCount === 0) {
@@ -2116,6 +2545,45 @@ function interactWithPeriscope() {
 }
 
 function interactWithSwitch(energySwitch) {
+  if (currentLevelId === 4) {
+    if (reactorReceiverIndex < activeReceivers.length) {
+      const requiredReceiver = activeReceivers[reactorReceiverIndex];
+      periscope.feedback = `SWITCHES LOCKED // CHARGE ${requiredReceiver.label} FIRST`;
+    } else {
+      const requiredSwitch = energySwitches[reactorSwitchIndex];
+      if (energySwitch !== requiredSwitch) {
+        periscope.feedback = requiredSwitch
+          ? `ORDER ERROR // ACTIVATE ${requiredSwitch.label} NEXT`
+          : "REACTOR SHUTDOWN COMPLETE // REACH THE AIRLOCK";
+        periscope.feedbackTimer = 2.5;
+        setPeriscopeHint(periscope.feedback);
+        return;
+      }
+
+      energySwitch.active = true;
+      const door = getDoorForSwitch(energySwitch);
+      if (!door) {
+        throw new Error(`Reactor switch ${energySwitch.id} is missing its linked door.`);
+      }
+      door.targetOpen = true;
+      reactorSwitchIndex += 1;
+      if (reactorSwitchIndex === energySwitches.length) {
+        reactorShutdown = true;
+        reactorSequenceTimer = 0;
+        periscope.feedback = "REACTOR SHUTDOWN // FLUX LANES STABLE // AIRLOCK OPENING";
+      } else {
+        reactorSequenceTimer = REACTOR_SWITCH_WINDOW;
+        periscope.feedback = `${energySwitch.label} CONFIRMED // ${energySwitches[reactorSwitchIndex].label} // ${REACTOR_SWITCH_WINDOW}S WINDOW`;
+      }
+      periscope.feedbackTimer = 2.5;
+      setPeriscopeHint(periscope.feedback);
+      return;
+    }
+    periscope.feedbackTimer = 2.5;
+    setPeriscopeHint(periscope.feedback);
+    return;
+  }
+
   if (isReceiverGateLocked(energySwitch)) {
     const receiverLabel = currentLevelId === 1 ? "R-01" : "R-02";
     periscope.feedback = `${energySwitch.label} LOCKED // CHARGE RECEIVER ${receiverLabel} FIRST`;
@@ -2344,7 +2812,9 @@ function render(time) {
   if (activeScreen === "play") {
     drawHazards(worldTime);
     drawSecuritySentries();
-    drawTrainingReceiver(time);
+    for (const receiver of activeReceivers) {
+      drawTrainingReceiver(receiver, time);
+    }
   }
   drawPeriscope(time);
 
@@ -2372,7 +2842,11 @@ function gameLoop(timestamp) {
 }
 
 function startLevel(levelId) {
-  if ((levelId === 2 && !levelProgress[1]) || (levelId === 3 && !levelProgress[2])) {
+  if (
+    (levelId === 2 && !levelProgress[1]) ||
+    (levelId === 3 && !levelProgress[2]) ||
+    (levelId === 4 && !levelProgress[3])
+  ) {
     updateLevelSelectAvailability();
     showScreen("levels");
     return;
@@ -2382,10 +2856,13 @@ function startLevel(levelId) {
   loadLevelLayout(levelId);
   const definition = levelDefinitions[levelId];
   document.body.classList.toggle("security-level", levelId === 3);
+  document.body.classList.toggle("reactor-level", levelId === 4);
   playTitle.textContent = definition.title;
   playControls.innerHTML = levelId === 3
     ? "<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move · <kbd>E</kbd> use switches · hide behind cover."
-    : "<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move · <kbd>E</kbd> interact · left/right rotate the linked mirror.";
+    : levelId === 4
+      ? "<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move · <kbd>E</kbd> interact · rotate the periscope with left/right."
+      : "<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move · <kbd>E</kbd> interact · left/right rotate the linked mirror.";
   playSectorLabel.textContent = definition.sector;
 
   player.x = trainingLevel.spawnX;
@@ -2419,10 +2896,15 @@ function startLevel(levelId) {
     sentry.detecting = false;
   }
 
-  trainingReceiver.charge = 0;
-  trainingReceiver.illuminated = false;
-  trainingReceiver.charged = false;
-  trainingReceiver.chargeTime = levelId === 2 ? 0.9 : trainingReceiver.chargeTime;
+  for (const receiver of activeReceivers) {
+    receiver.charge = 0;
+    receiver.illuminated = false;
+    receiver.charged = false;
+  }
+  reactorReceiverIndex = 0;
+  reactorSwitchIndex = 0;
+  reactorSequenceTimer = 0;
+  reactorShutdown = false;
   trainingLevel.completed = false;
   periscope.mirrorAngle = Math.PI / 4;
   periscope.interactionRange = 138;
@@ -2435,12 +2917,17 @@ function startLevel(levelId) {
   animationTime = 0;
   levelObjective.textContent = levelId === 3
     ? "1/3 // Reach SECURITY A along the safe corridor."
-    : levelId === 2
-      ? "1/3 // Align the periscope beam to Receiver R-02."
-      : "1/3 // Align the periscope beam to Receiver R-01.";
+    : levelId === 4
+      ? "1/7 // Charge receivers R-04A, R-04B, R-04C in order."
+      : levelId === 2
+        ? "1/3 // Align the periscope beam to Receiver R-02."
+        : "1/3 // Align the periscope beam to Receiver R-01.";
+  receiverSequenceStatus.textContent = levelId === 4 ? "RECEIVERS // 0/3 CHARGED" : "";
   setPeriscopeHint(levelId === 3
     ? "Stay out of the scan cones; marked cover blocks sentry sight."
-    : "Approach the Filament Core and press E to interact.");
+    : levelId === 4
+      ? "Approach the reactor core, press E, then rotate the beam to R-04A."
+      : "Approach the Filament Core and press E to interact.");
   hazardAlert.textContent = "";
   updateHealthDisplay();
   showScreen("play");

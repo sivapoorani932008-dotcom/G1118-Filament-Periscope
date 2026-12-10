@@ -548,6 +548,10 @@ body.security-level .play-screen {
   justify-content: flex-start;
 }
 
+body.reactor-level .play-screen {
+  justify-content: flex-start;
+}
+
 .play-readout {
   width: min(100%, 220px);
   padding: 12px;
@@ -645,6 +649,17 @@ body.security-level .play-screen {
   background: rgba(67, 177, 190, 0.08);
   color: #b7eeea;
   font: 9px/1.5 Consolas, monospace;
+}
+
+.play-readout .receiver-sequence-status {
+  margin: 5px 0;
+  color: #ffd18a;
+  font: 8px/1.45 Consolas, monospace;
+  letter-spacing: 0.035em;
+}
+
+.play-readout .receiver-sequence-status:empty {
+  display: none;
 }
 
 .play-readout .back-button {
