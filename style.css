@@ -47,6 +47,10 @@ input {
   font: inherit;
 }
 
+button[hidden] {
+  display: none;
+}
+
 button:focus-visible,
 input:focus-visible {
   outline: 2px solid var(--cyan);
@@ -291,6 +295,19 @@ canvas {
   transform: translateX(2px) scale(0.99);
 }
 
+.menu-button:disabled {
+  border-color: rgba(131, 165, 201, 0.1);
+  color: #748697;
+  cursor: not-allowed;
+  opacity: 0.62;
+}
+
+.menu-button:disabled:hover {
+  transform: none;
+  background: rgba(15, 27, 45, 0.7);
+  box-shadow: none;
+}
+
 .primary-button {
   min-height: 58px;
   border-color: rgba(115, 241, 228, 0.58);
@@ -387,6 +404,25 @@ kbd {
   border: 1px solid rgba(128, 172, 221, 0.3);
   background: linear-gradient(145deg, rgba(12, 24, 43, 0.96), rgba(14, 14, 37, 0.95));
   box-shadow: 0 24px 80px rgba(0, 0, 0, 0.4), 0 0 48px rgba(89, 106, 225, 0.1);
+}
+
+.level-select-panel {
+  width: min(100%, 520px);
+}
+
+.level-select-panel > .menu-button {
+  margin-top: 12px;
+}
+
+.level-select-panel .back-button {
+  margin-top: 22px;
+}
+
+.level-lock-status {
+  margin-left: auto;
+  color: #8394a4;
+  font: 8px var(--mono);
+  letter-spacing: 0.1em;
 }
 
 .content-panel h2,
@@ -506,6 +542,10 @@ kbd {
   background: transparent;
   backdrop-filter: none;
   pointer-events: none;
+}
+
+body.security-level .play-screen {
+  justify-content: flex-start;
 }
 
 .play-readout {

@@ -46,6 +46,11 @@
                 <span>Begin Level 1</span>
                 <span class="button-arrow" aria-hidden="true">↗</span>
               </button>
+              <button class="menu-button" id="level-select-button" type="button">
+                <span class="button-icon" aria-hidden="true">01</span>
+                <span>Level Select</span>
+                <span class="button-arrow" aria-hidden="true">↗</span>
+              </button>
               <button class="menu-button" id="instructions-button" type="button">
                 <span class="button-icon info-icon" aria-hidden="true">i</span>
                 <span>Instructions</span>
@@ -58,6 +63,33 @@
               </button>
               <p class="menu-hint"><kbd>ENTER</kbd> SELECT <span>·</span> <kbd>ESC</kbd> BACK</p>
             </nav>
+          </section>
+
+          <section class="screen content-screen" id="level-select-screen" aria-labelledby="level-select-title" hidden>
+            <div class="content-panel level-select-panel">
+              <p class="eyebrow"><span class="eyebrow-mark"></span> SECTOR ACCESS // 01-03</p>
+              <h2 id="level-select-title">Select a sector</h2>
+              <p class="panel-intro">Complete each sector to unlock the next security clearance.</p>
+              <button class="menu-button primary-button" data-level-start="1" type="button">
+                <span class="button-icon play-icon" aria-hidden="true"></span>
+                <span>Level 1 // Training Lab</span>
+                <span class="button-arrow" aria-hidden="true">↗</span>
+              </button>
+              <button class="menu-button" id="level-2-button" data-level-start="2" type="button" disabled>
+                <span class="button-icon" aria-hidden="true">02</span>
+                <span>Level 2 // Prism Transit</span>
+                <span class="level-lock-status" id="level-2-status">LOCKED</span>
+              </button>
+              <button class="menu-button" id="level-3-button" data-level-start="3" type="button" disabled>
+                <span class="button-icon" aria-hidden="true">03</span>
+                <span>Level 3 // Security Zone</span>
+                <span class="level-lock-status" id="level-3-status">LOCKED</span>
+              </button>
+              <button class="menu-button back-button" data-back-to-menu type="button">
+                <span class="button-icon" aria-hidden="true">←</span>
+                <span>Return to menu</span>
+              </button>
+            </div>
           </section>
 
           <section class="screen content-screen" id="instructions-screen" aria-labelledby="instructions-title" hidden>
@@ -89,10 +121,15 @@
                 <article class="instruction-card">
                   <span class="instruction-index">05 / THREAT RESPONSE</span>
                   <h3>Avoid hostile systems</h3>
-                  <p>Stay clear of sentry scan cones, overheated anodes and active laser lanes. Impacts drain suit integrity; shielding grants brief invulnerability, and a breach returns you to the entry point.</p>
+                  <p>Stay clear of sentry scan cones and active laser lanes. Use cover to break line of sight; impacts drain suit integrity, and a breach returns you to the entry point.</p>
+                </article>
+                <article class="instruction-card">
+                  <span class="instruction-index">06 / SECURITY ZONE</span>
+                  <h3>Move through shadow</h3>
+                  <p>In Level 3, hide behind marked cover to break line of sight before using a switch. Wait for moving laser lanes to pass, then activate both switches to unlock the exit.</p>
                 </article>
               </div>
-              <p class="manual-note"><span>!</span> Level 1 sequence: align Receiver R-01, activate EAST GATE, then reach the EXIT. Stay clear of sentry scans and active hazards.</p>
+              <p class="manual-note"><span>!</span> Progression: complete Level 1 to unlock Level 2, then complete Level 2 to unlock Level 3.</p>
               <button class="menu-button back-button" data-back-to-menu type="button">
                 <span class="button-icon" aria-hidden="true">←</span>
                 <span>Return to menu</span>
@@ -122,9 +159,9 @@
 
           <section class="screen content-screen play-screen" id="play-screen" aria-labelledby="play-title" hidden>
             <div class="play-readout">
-              <p class="eyebrow"><span class="eyebrow-mark"></span> TRAINING SECTOR // 01</p>
+              <p class="eyebrow"><span class="eyebrow-mark"></span> <span id="play-sector-label">TRAINING SECTOR // 01</span></p>
               <h2 id="play-title">Level 1 // Training Lab</h2>
-              <p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move · <kbd>E</kbd> interact · left/right rotate the linked mirror.</p>
+              <p id="play-controls"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move · <kbd>E</kbd> interact · left/right rotate the linked mirror.</p>
               <div class="suit-status">
                 <div class="suit-status-header"><span>SUIT INTEGRITY</span><strong id="player-health">100%</strong></div>
                 <div class="health-meter" id="health-meter" role="meter" aria-label="Suit integrity" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
@@ -143,10 +180,15 @@
 
           <section class="screen content-screen completed-screen" id="level-complete-screen" aria-labelledby="level-complete-title" aria-live="polite" hidden>
             <div class="content-panel completion-panel">
-              <p class="eyebrow"><span class="eyebrow-mark"></span> TRAINING SECTOR // 01</p>
+              <p class="eyebrow"><span class="eyebrow-mark"></span> <span id="completion-sector-label">TRAINING SECTOR // 01</span></p>
               <h2 id="level-complete-title">Level 1 Complete</h2>
-              <p class="panel-intro">Receiver R-01 is aligned. The exit is secure and the training sequence is complete.</p>
-              <div class="completion-stamp">FILAMENT ARRAY // ONLINE</div>
+              <p class="panel-intro" id="completion-description">Receiver R-01 is aligned. The exit is secure and the training sequence is complete.</p>
+              <div class="completion-stamp" id="completion-stamp">FILAMENT ARRAY // ONLINE</div>
+              <button class="menu-button primary-button" id="continue-level-button" type="button" hidden>
+                <span class="button-icon play-icon" aria-hidden="true"></span>
+                <span id="continue-level-label">Continue</span>
+                <span class="button-arrow" aria-hidden="true">↗</span>
+              </button>
               <button class="menu-button primary-button" id="retry-level-button" type="button">
                 <span class="button-icon play-icon" aria-hidden="true"></span>
                 <span>Replay Level 1</span>

@@ -7,12 +7,14 @@ const ROOM_WALL = 34;
 const menuScreen = document.getElementById("menu-screen");
 const instructionsScreen = document.getElementById("instructions-screen");
 const settingsScreen = document.getElementById("settings-screen");
+const levelSelectScreen = document.getElementById("level-select-screen");
 const playScreen = document.getElementById("play-screen");
 const levelCompleteScreen = document.getElementById("level-complete-screen");
 const screens = {
   menu: menuScreen,
   instructions: instructionsScreen,
   settings: settingsScreen,
+  levels: levelSelectScreen,
   play: playScreen,
   completed: levelCompleteScreen
 };
@@ -22,6 +24,11 @@ if (!context) {
 }
 
 let activeScreen = "menu";
+let currentLevelId = 1;
+const levelProgress = {
+  1: localStorage.getItem("g1118.level1-complete") === "true",
+  2: localStorage.getItem("g1118.level2-complete") === "true"
+};
 let particlesEnabled = true;
 let reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 let animationTime = 0;
@@ -96,7 +103,7 @@ const doors = [
     targetOpen: false
   }
 ];
-const trainingExitDoor = doors.find((door) => door.id === "training-exit");
+let trainingExitDoor = doors.find((door) => door.id === "training-exit");
 const energySwitches = [
   {
     id: "west-switch",
@@ -130,6 +137,7 @@ const trainingReceiver = {
   chargeTime: 1.1,
   illuminated: false,
   charged: false,
+  enabled: true,
   kind: "receiver"
 };
 const trainingLevel = {
@@ -185,7 +193,8 @@ const periscope = {
   nearby: false,
   feedback: "",
   feedbackTimer: 0,
-  lastHint: ""
+  lastHint: "",
+  enabled: true
 };
 const rotationKeys = new Set();
 const periscopeHint = document.getElementById("periscope-hint");
@@ -194,6 +203,16 @@ const healthMeter = document.getElementById("health-meter");
 const healthFill = document.getElementById("health-fill");
 const hazardAlert = document.getElementById("hazard-alert");
 const levelObjective = document.getElementById("level-objective");
+const playTitle = document.getElementById("play-title");
+const playControls = document.getElementById("play-controls");
+const playSectorLabel = document.getElementById("play-sector-label");
+const completionSectorLabel = document.getElementById("completion-sector-label");
+const completionTitle = document.getElementById("level-complete-title");
+const completionDescription = document.getElementById("completion-description");
+const completionStamp = document.getElementById("completion-stamp");
+const continueLevelButton = document.getElementById("continue-level-button");
+const continueLevelLabel = document.getElementById("continue-level-label");
+const retryLevelButton = document.getElementById("retry-level-button");
 
 document.body.classList.toggle("reduce-motion", reduceMotion);
 
@@ -206,6 +225,402 @@ const particles = Array.from({ length: 64 }, (_, index) => ({
   phase: index * 1.71,
   purple: index % 4 === 0
 }));
+
+function copyEntities(entities) {
+  return entities.map((entity) => ({
+    ...entity,
+    ...(entity.patrolPoints
+      ? { patrolPoints: entity.patrolPoints.map((point) => ({ ...point })) }
+      : {})
+  }));
+}
+
+const levelOneLayout = {
+  obstacles: copyEntities(obstacles),
+  doors: copyEntities(doors),
+  switches: copyEntities(energySwitches),
+  receiver: { ...trainingReceiver },
+  training: { ...trainingLevel },
+  anodes: copyEntities(anodeHazards),
+  lasers: copyEntities(laserZones),
+  sentries: copyEntities(securitySentries),
+  periscope: { x: periscope.x, y: periscope.y, enabled: true }
+};
+
+const levelDefinitions = {
+  1: {
+    title: "Level 1 // Training Lab",
+    sector: "TRAINING SECTOR // 01",
+    completion: "Receiver R-01 is aligned. The exit is secure and the training sequence is complete.",
+    stamp: "FILAMENT ARRAY // ONLINE"
+  },
+  2: {
+    title: "Level 2 // Prism Transit",
+    sector: "TRANSIT SECTOR // 02",
+    completion: "The transit relay is aligned and the security bulkhead is open.",
+    stamp: "TRANSIT RELAY // ONLINE"
+  },
+  3: {
+    title: "Level 3 // Security Zone",
+    sector: "SECURITY SECTOR // 03",
+    completion: "Both security gates are bypassed. The observation zone is secure.",
+    stamp: "SECURITY GRID // BYPASSED"
+  }
+};
+
+const levelTwoLayout = {
+  obstacles: [
+    { x: 242, y: 150, width: 156, height: 78, label: "TRANSIT CONTROL", kind: "cabinet" },
+    { x: 882, y: 150, width: 156, height: 78, label: "PRISM STORAGE", kind: "cabinet" },
+    { x: 542, y: 250, width: 196, height: 128, label: "RELAY CORE", kind: "core" },
+    { x: 480, y: 525, width: 112, height: 48, label: "CARGO POD", kind: "platform" },
+    { x: 688, y: 525, width: 112, height: 48, label: "CARGO POD", kind: "platform" },
+    { x: 98, y: 342, width: 106, height: 78, label: "POWER CELL", kind: "tube" },
+    { x: 1076, y: 342, width: 106, height: 78, label: "POWER CELL", kind: "tube" }
+  ],
+  doors: [{
+    id: "training-exit",
+    label: "TRANSIT EXIT",
+    linkId: "T-02",
+    x: 1212,
+    y: ROOM_WALL,
+    width: 34,
+    height: HEIGHT - ROOM_WALL * 2,
+    slideX: 72,
+    slideY: 0,
+    openAmount: 0,
+    targetOpen: false
+  }],
+  switches: [{
+    id: "relay-switch",
+    label: "TRANSIT RELAY",
+    x: 1135,
+    y: 560,
+    doorId: "training-exit",
+    range: 78,
+    active: false,
+    color: "#77eaff"
+  }],
+  receiver: {
+    id: "receiver-r02",
+    label: "RECEIVER // R-02",
+    x: 850,
+    y: 293,
+    width: 24,
+    height: 42,
+    charge: 0,
+    chargeTime: 0.9,
+    illuminated: false,
+    charged: false,
+    enabled: true,
+    kind: "receiver"
+  },
+  training: {
+    spawnX: WIDTH / 2,
+    spawnY: 610,
+    exitX: 1190,
+    exitY: 360,
+    exitRange: 34,
+    completed: false
+  },
+  anodes: [],
+  lasers: [{
+    id: "transit-laser",
+    x: 888,
+    y: 302,
+    width: 328,
+    height: 8,
+    period: 5.2,
+    activeDuration: 2.4,
+    phase: 1.4,
+    damage: 18,
+    label: "TRANSIT LASER // T-02"
+  }],
+  sentries: [{
+    id: "transit-sentry",
+    x: 250,
+    y: 262,
+    patrolPoints: [{ x: 250, y: 262 }, { x: 370, y: 262 }],
+    targetIndex: 1,
+    speed: 58,
+    radius: 14,
+    detectionRange: 175,
+    fieldOfView: Math.PI / 3,
+    heading: 0,
+    detecting: false
+  }],
+  periscope: { x: 640, y: 314, enabled: true }
+};
+
+const levelThreeLayout = {
+  obstacles: [
+    { x: 192, y: 145, width: 132, height: 72, label: "SENTRY CONTROL", kind: "cabinet" },
+    { x: 520, y: 150, width: 120, height: 68, label: "CAMERA BANK", kind: "cabinet" },
+    { x: 942, y: 150, width: 138, height: 72, label: "SECURE STORAGE", kind: "cabinet" },
+    { x: 278, y: 365, width: 104, height: 58, label: "HIDE // COVER", kind: "cover" },
+    { x: 555, y: 438, width: 112, height: 58, label: "HIDE // COVER", kind: "cover" },
+    { x: 748, y: 355, width: 112, height: 64, label: "HIDE // COVER", kind: "cover" },
+    { x: 888, y: 438, width: 92, height: 68, label: "HIDE // COVER", kind: "cover" },
+    { x: 490, y: 272, width: 92, height: 54, label: "RELAY CONSOLE", kind: "console" },
+    { x: 690, y: 258, width: 92, height: 54, label: "RELAY CONSOLE", kind: "console" }
+  ],
+  doors: [
+    {
+      id: "security-bulkhead-1",
+      label: "SECURITY BULKHEAD A",
+      linkId: "S-01",
+      x: 850,
+      y: ROOM_WALL,
+      width: 22,
+      height: HEIGHT - ROOM_WALL * 2,
+      slideX: 72,
+      slideY: 0,
+      openAmount: 0,
+      targetOpen: false
+    },
+    {
+      id: "security-bulkhead-2",
+      label: "SECURITY BULKHEAD B",
+      linkId: "S-02",
+      x: 1080,
+      y: ROOM_WALL,
+      width: 22,
+      height: HEIGHT - ROOM_WALL * 2,
+      slideX: 72,
+      slideY: 0,
+      openAmount: 0,
+      targetOpen: false
+    },
+    {
+      id: "training-exit",
+      label: "SECURITY EXIT",
+      linkId: "X-03",
+      x: 1212,
+      y: ROOM_WALL,
+      width: 34,
+      height: HEIGHT - ROOM_WALL * 2,
+      slideX: 72,
+      slideY: 0,
+      openAmount: 0,
+      targetOpen: false
+    }
+  ],
+  switches: [
+    {
+      id: "security-switch-a",
+      label: "SECURITY A",
+      x: 640,
+      y: 560,
+      doorId: "security-bulkhead-1",
+      range: 82,
+      active: false,
+      color: "#66e9d1"
+    },
+    {
+      id: "security-switch-b",
+      label: "SECURITY B",
+      x: 970,
+      y: 560,
+      doorId: "security-bulkhead-2",
+      range: 82,
+      active: false,
+      color: "#e89dff"
+    }
+  ],
+  receiver: {
+    id: "receiver-disabled",
+    label: "",
+    x: -100,
+    y: -100,
+    width: 0,
+    height: 0,
+    charge: 0,
+    chargeTime: 1,
+    illuminated: false,
+    charged: false,
+    enabled: false,
+    kind: "receiver"
+  },
+  training: {
+    spawnX: 640,
+    spawnY: 620,
+    exitX: 1190,
+    exitY: 360,
+    exitRange: 36,
+    completed: false
+  },
+  anodes: [],
+  lasers: [
+    {
+      id: "security-laser-a",
+      x: 170,
+      y: 265,
+      width: 300,
+      height: 8,
+      period: 5.2,
+      activeDuration: 3.0,
+      phase: 0,
+      motionAxis: "y",
+      motionRange: 34,
+      motionPeriod: 3.8,
+      damage: 24,
+      label: "MOVING LASER // A-01"
+    },
+    {
+      id: "security-laser-b",
+      x: 480,
+      y: 390,
+      width: 350,
+      height: 8,
+      period: 4.8,
+      activeDuration: 2.8,
+      phase: 1.6,
+      motionAxis: "y",
+      motionRange: 30,
+      motionPeriod: 3.2,
+      damage: 24,
+      label: "MOVING LASER // B-02"
+    },
+    {
+      id: "security-laser-c",
+      x: 875,
+      y: 420,
+      width: 250,
+      height: 8,
+      period: 5.4,
+      activeDuration: 3.1,
+      phase: 2.2,
+      motionAxis: "y",
+      motionRange: 26,
+      motionPeriod: 4.1,
+      damage: 24,
+      label: "MOVING LASER // C-03"
+    }
+  ],
+  sentries: [
+    {
+      id: "security-sentry-a",
+      x: 160,
+      y: 240,
+      patrolPoints: [{ x: 160, y: 240 }, { x: 370, y: 240 }],
+      targetIndex: 1,
+      speed: 72,
+      radius: 14,
+      detectionRange: 205,
+      fieldOfView: Math.PI / 2.4,
+      heading: 0,
+      detecting: false
+    },
+    {
+      id: "security-sentry-b",
+      x: 500,
+      y: 335,
+      patrolPoints: [{ x: 500, y: 335 }, { x: 740, y: 335 }],
+      targetIndex: 1,
+      speed: 78,
+      radius: 15,
+      detectionRange: 225,
+      fieldOfView: Math.PI / 2.2,
+      heading: 0,
+      detecting: false
+    },
+    {
+      id: "security-sentry-c",
+      x: 920,
+      y: 370,
+      patrolPoints: [{ x: 920, y: 370 }, { x: 1030, y: 370 }],
+      targetIndex: 1,
+      speed: 70,
+      radius: 15,
+      detectionRange: 220,
+      fieldOfView: Math.PI / 2.3,
+      heading: 0,
+      detecting: false
+    },
+    {
+      id: "security-sentry-d",
+      x: 660,
+      y: 205,
+      patrolPoints: [{ x: 660, y: 205 }, { x: 660, y: 365 }],
+      targetIndex: 1,
+      speed: 64,
+      radius: 14,
+      detectionRange: 190,
+      fieldOfView: Math.PI / 2.5,
+      heading: Math.PI / 2,
+      detecting: false
+    }
+  ],
+  periscope: { x: -100, y: -100, enabled: false }
+};
+
+const levelLayouts = {
+  1: levelOneLayout,
+  2: levelTwoLayout,
+  3: levelThreeLayout
+};
+
+function replaceEntities(target, replacements) {
+  target.splice(0, target.length, ...copyEntities(replacements));
+}
+
+function loadLevelLayout(levelId) {
+  const layout = levelLayouts[levelId];
+  if (!layout) {
+    throw new Error(`Unknown level: ${levelId}`);
+  }
+
+  replaceEntities(obstacles, layout.obstacles);
+  replaceEntities(doors, layout.doors);
+  replaceEntities(energySwitches, layout.switches);
+  replaceEntities(anodeHazards, layout.anodes);
+  replaceEntities(laserZones, layout.lasers);
+  replaceEntities(securitySentries, layout.sentries);
+  Object.assign(trainingReceiver, layout.receiver);
+  Object.assign(trainingLevel, layout.training);
+  periscope.x = layout.periscope.x;
+  periscope.y = layout.periscope.y;
+  periscope.enabled = layout.periscope.enabled;
+  trainingExitDoor = doors.find((door) => door.id === "training-exit");
+  if (!trainingExitDoor) {
+    throw new Error(`Level ${levelId} must define a training exit door.`);
+  }
+}
+
+function updateLevelSelectAvailability() {
+  const levelTwoUnlocked = levelProgress[1];
+  const levelThreeUnlocked = levelProgress[2];
+  const levelTwoButton = document.getElementById("level-2-button");
+  const levelThreeButton = document.getElementById("level-3-button");
+  levelTwoButton.disabled = !levelTwoUnlocked;
+  levelThreeButton.disabled = !levelThreeUnlocked;
+  document.getElementById("level-2-status").textContent = levelTwoUnlocked ? "UNLOCKED" : "LOCKED";
+  document.getElementById("level-3-status").textContent = levelThreeUnlocked ? "UNLOCKED" : "LOCKED";
+}
+
+function completeCurrentLevel() {
+  trainingLevel.completed = true;
+  if (currentLevelId < 3) {
+    levelProgress[currentLevelId] = true;
+    localStorage.setItem(`g1118.level${currentLevelId}-complete`, "true");
+  } else {
+    localStorage.setItem("g1118.level3-complete", "true");
+  }
+  updateLevelSelectAvailability();
+
+  const definition = levelDefinitions[currentLevelId];
+  completionSectorLabel.textContent = definition.sector;
+  completionTitle.textContent = `Level ${currentLevelId} Complete`;
+  completionDescription.textContent = definition.completion;
+  completionStamp.textContent = definition.stamp;
+  retryLevelButton.querySelector("span:nth-child(2)").textContent = `Replay Level ${currentLevelId}`;
+  const nextLevel = currentLevelId + 1;
+  continueLevelButton.hidden = nextLevel > 3;
+  if (nextLevel <= 3) {
+    continueLevelLabel.textContent = `Continue to Level ${nextLevel}`;
+  }
+  showScreen("completed");
+}
 
 function showScreen(name) {
   if (activeScreen === "play" && name !== "play") {
@@ -222,21 +637,25 @@ function showScreen(name) {
 
 // Draw a top-down chamber, using a clear cross-corridor to guide exploration.
 function drawLaboratory(time) {
+  const securityZone = currentLevelId === 3;
   const background = context.createLinearGradient(0, 0, WIDTH, HEIGHT);
-  background.addColorStop(0, "#101d32");
-  background.addColorStop(0.5, "#080f20");
-  background.addColorStop(1, "#17112c");
+  background.addColorStop(0, securityZone ? "#09151d" : "#101d32");
+  background.addColorStop(0.5, securityZone ? "#050b13" : "#080f20");
+  background.addColorStop(1, securityZone ? "#10111c" : "#17112c");
   context.fillStyle = background;
   context.fillRect(0, 0, WIDTH, HEIGHT);
 
   const roomGlow = context.createRadialGradient(640, 360, 40, 640, 360, 720);
-  roomGlow.addColorStop(0, "rgba(56, 108, 158, 0.17)");
-  roomGlow.addColorStop(0.7, "rgba(32, 54, 104, 0.08)");
+  roomGlow.addColorStop(0, securityZone ? "rgba(37, 112, 91, 0.13)" : "rgba(56, 108, 158, 0.17)");
+  roomGlow.addColorStop(0.7, securityZone ? "rgba(25, 71, 66, 0.06)" : "rgba(32, 54, 104, 0.08)");
   roomGlow.addColorStop(1, "rgba(8, 13, 30, 0)");
   context.fillStyle = roomGlow;
   context.fillRect(0, 0, WIDTH, HEIGHT);
 
   drawFloorAndCorridors();
+  if (securityZone) {
+    drawSecurityFloorGuides();
+  }
   drawRoomWalls();
   drawEnergyConduits(time);
   drawAmbientEffects(time);
@@ -367,6 +786,13 @@ function getNearbySwitch() {
   return nearby;
 }
 
+function isReceiverGateLocked(energySwitch) {
+  const receiverGateId = currentLevelId === 1 ? "east-switch" : "relay-switch";
+  return currentLevelId < 3 &&
+    energySwitch.id === receiverGateId &&
+    !trainingReceiver.charged;
+}
+
 function drawEnergySwitches(time) {
   for (const energySwitch of energySwitches) {
     const { x, y, color, active, label } = energySwitch;
@@ -414,10 +840,14 @@ function drawEnergySwitches(time) {
     context.fillText(`LINK ${door.linkId}`, x, y + 26);
 
     if (isNearby) {
-      const isLockedEastGate = energySwitch.id === "east-switch" && !trainingReceiver.charged;
-      const action = isLockedEastGate
-        ? "LOCKED // CHARGE R-01"
-        : active ? "E // CLOSE" : "E // ACTIVATE";
+      const isLockedEastGate = isReceiverGateLocked(energySwitch);
+      const isUnderSecurityScan = currentLevelId === 3 &&
+        securitySentries.some((sentry) => sentry.detecting);
+      const action = isUnderSecurityScan
+        ? "SCAN // HIDE IN COVER"
+        : isLockedEastGate
+          ? `LOCKED // CHARGE R-0${currentLevelId}`
+          : active ? "E // CLOSE" : "E // ACTIVATE";
       const prompt = `${action} ${label}`;
       context.font = "9px Consolas, monospace";
       const promptWidth = context.measureText(prompt).width + 18;
@@ -465,6 +895,9 @@ function drawTrainingExitMarker(time) {
 
 function drawTrainingReceiver(time) {
   const receiver = trainingReceiver;
+  if (!receiver.enabled) {
+    return;
+  }
   const centerX = receiver.x + receiver.width / 2;
   const centerY = receiver.y + receiver.height / 2;
   const lit = receiver.illuminated || receiver.charged;
@@ -531,10 +964,21 @@ function isLaserActive(zone, time) {
   return ((time / 1000 + zone.phase) % zone.period) < zone.activeDuration;
 }
 
+function getLaserRectangle(zone, time) {
+  const rectangle = { x: zone.x, y: zone.y, width: zone.width, height: zone.height };
+  if (zone.motionAxis && zone.motionRange && zone.motionPeriod) {
+    const offset = Math.sin(time / 1000 * (Math.PI * 2 / zone.motionPeriod) + zone.phase) *
+      zone.motionRange;
+    rectangle[zone.motionAxis] += offset;
+  }
+  return rectangle;
+}
+
 function drawHazards(time) {
   for (const zone of laserZones) {
     const active = isLaserActive(zone, time);
-    const { x, y, width, height, label } = zone;
+    const { x, y, width, height } = getLaserRectangle(zone, time);
+    const { label } = zone;
     const color = active ? "#ff5975" : "#f2b85c";
     const pulse = reduceMotion ? 0.65 : 0.42 + (Math.sin(time * 0.008) + 1) * 0.18;
 
@@ -769,8 +1213,8 @@ function damagePlayer(amount, source) {
   player.damageMessage = `SUIT HIT // ${source} // ${Math.round(player.health)}% INTEGRITY`;
 
   if (player.health === 0) {
-    player.x = WIDTH / 2;
-    player.y = 610;
+    player.x = trainingLevel.spawnX;
+    player.y = trainingLevel.spawnY;
     player.health = MAX_PLAYER_HEALTH;
     player.invincibilityTimer = 2;
     player.damageMessage = "SUIT BREACH // RETURNED TO ENTRY";
@@ -793,7 +1237,8 @@ function updateThreats(deltaSeconds) {
       circleIntersectsRect(player.x, player.y, PLAYER_RADIUS, anode)
     );
     const touchingLaser = laserZones.find((zone) =>
-      isLaserActive(zone, worldTime) && circleIntersectsRect(player.x, player.y, PLAYER_RADIUS, zone)
+      isLaserActive(zone, worldTime) &&
+      circleIntersectsRect(player.x, player.y, PLAYER_RADIUS, getLaserRectangle(zone, worldTime))
     );
 
     if (touchingSentry) {
@@ -816,7 +1261,12 @@ function updateThreats(deltaSeconds) {
     alert = "THERMAL WARNING // OVERHEATING ANODE";
   } else if (laserZones.some((zone) =>
     isLaserActive(zone, worldTime) &&
-    circleIntersectsRect(player.x, player.y, PLAYER_RADIUS + 42, zone)
+    circleIntersectsRect(
+      player.x,
+      player.y,
+      PLAYER_RADIUS + 42,
+      getLaserRectangle(zone, worldTime)
+    )
   )) {
     alert = "LASER WARNING // ACTIVE LANE";
   }
@@ -826,10 +1276,11 @@ function updateThreats(deltaSeconds) {
 }
 
 function drawFloorAndCorridors() {
+  const securityZone = currentLevelId === 3;
   const floor = context.createLinearGradient(0, ROOM_WALL, 0, HEIGHT - ROOM_WALL);
-  floor.addColorStop(0, "#101d30");
-  floor.addColorStop(0.52, "#0b1728");
-  floor.addColorStop(1, "#11162a");
+  floor.addColorStop(0, securityZone ? "#0a171c" : "#101d30");
+  floor.addColorStop(0.52, securityZone ? "#081117" : "#0b1728");
+  floor.addColorStop(1, securityZone ? "#0d151b" : "#11162a");
   context.fillStyle = floor;
   context.fillRect(ROOM_WALL, ROOM_WALL, WIDTH - ROOM_WALL * 2, HEIGHT - ROOM_WALL * 2);
 
@@ -846,11 +1297,11 @@ function drawFloorAndCorridors() {
   verticalCorridor.addColorStop(1, "rgba(38, 101, 135, 0.015)");
   context.fillStyle = verticalCorridor;
   context.fillRect(384, ROOM_WALL, 512, HEIGHT - ROOM_WALL * 2);
-  context.fillStyle = "rgba(74, 124, 166, 0.055)";
+  context.fillStyle = securityZone ? "rgba(58, 119, 90, 0.045)" : "rgba(74, 124, 166, 0.055)";
   context.fillRect(ROOM_WALL, 290, WIDTH - ROOM_WALL * 2, 150);
 
   // Floor tiles and lane markings give the player clear spatial reference.
-  context.strokeStyle = "rgba(115, 163, 193, 0.075)";
+  context.strokeStyle = securityZone ? "rgba(97, 158, 133, 0.055)" : "rgba(115, 163, 193, 0.075)";
   context.lineWidth = 1;
   for (let x = 80; x < WIDTH; x += 80) {
     context.beginPath();
@@ -866,7 +1317,7 @@ function drawFloorAndCorridors() {
   }
 
   context.setLineDash([9, 12]);
-  context.strokeStyle = "rgba(107, 195, 217, 0.16)";
+  context.strokeStyle = securityZone ? "rgba(109, 217, 171, 0.11)" : "rgba(107, 195, 217, 0.16)";
   context.beginPath();
   context.moveTo(414, ROOM_WALL + 8);
   context.lineTo(414, HEIGHT - ROOM_WALL - 8);
@@ -879,12 +1330,42 @@ function drawFloorAndCorridors() {
   context.stroke();
   context.setLineDash([]);
 
-  context.fillStyle = "rgba(150, 203, 222, 0.3)";
+  context.fillStyle = securityZone ? "rgba(111, 190, 151, 0.36)" : "rgba(150, 203, 222, 0.3)";
   context.font = "9px Consolas, monospace";
   context.textAlign = "left";
-  context.fillText("MAIN ACCESS CORRIDOR // A-01", 432, 64);
-  context.fillText("WEST LAB", 72, 320);
-  context.fillText("EAST LAB", 1090, 320);
+  context.fillText(
+    securityZone ? "SECURITY TRANSIT // S-03" : "MAIN ACCESS CORRIDOR // A-01",
+    432,
+    64
+  );
+  context.fillText(securityZone ? "PATROL WING" : "WEST LAB", 72, 320);
+  context.fillText(securityZone ? "SENTRY WING" : "EAST LAB", 1090, 320);
+  context.restore();
+}
+
+function drawSecurityFloorGuides() {
+  context.save();
+  context.fillStyle = "rgba(2, 8, 11, 0.24)";
+  context.fillRect(ROOM_WALL, ROOM_WALL, WIDTH - ROOM_WALL * 2, HEIGHT - ROOM_WALL * 2);
+
+  for (const [y, height] of [[82, 58], [580, 76]]) {
+    const corridor = context.createLinearGradient(0, y, 0, y + height);
+    corridor.addColorStop(0, "rgba(73, 230, 163, 0.015)");
+    corridor.addColorStop(0.5, "rgba(73, 230, 163, 0.095)");
+    corridor.addColorStop(1, "rgba(73, 230, 163, 0.015)");
+    context.fillStyle = corridor;
+    context.fillRect(ROOM_WALL, y, WIDTH - ROOM_WALL * 2, height);
+    context.strokeStyle = "rgba(94, 243, 174, 0.22)";
+    context.setLineDash([12, 14]);
+    context.strokeRect(ROOM_WALL + 12, y + 8, WIDTH - ROOM_WALL * 2 - 24, height - 16);
+  }
+  context.setLineDash([]);
+  context.fillStyle = "rgba(112, 244, 179, 0.58)";
+  context.font = "9px Consolas, monospace";
+  context.textAlign = "left";
+  context.fillText("SAFE ROUTE // SHADOW CORRIDOR", 62, 626);
+  context.textAlign = "right";
+  context.fillText("SAFE ROUTE // SERVICE WALK", WIDTH - 62, 116);
   context.restore();
 }
 
@@ -1020,7 +1501,13 @@ function drawAmbientEffects(time) {
 function drawEquipment(time) {
   for (const obstacle of obstacles) {
     const { x, y, width, height } = obstacle;
-    const accent = obstacle.kind === "core" ? "#8af7ed" : obstacle.kind === "tube" ? "#ae89ff" : "#71cbe9";
+    const accent = obstacle.kind === "core"
+      ? "#8af7ed"
+      : obstacle.kind === "tube"
+        ? "#ae89ff"
+        : obstacle.kind === "cover"
+          ? "#70edb0"
+          : "#71cbe9";
 
     context.fillStyle = "rgba(0, 0, 0, 0.34)";
     context.beginPath();
@@ -1077,6 +1564,18 @@ function drawEquipment(time) {
         context.lineTo(x + width - 18, tubeY);
         context.stroke();
         context.shadowBlur = 0;
+      }
+    } else if (obstacle.kind === "cover") {
+      context.fillStyle = "rgba(16, 43, 40, 0.96)";
+      context.fillRect(x + 8, y + 13, width - 16, height - 19);
+      context.strokeStyle = "rgba(105, 242, 174, 0.72)";
+      context.lineWidth = 1.5;
+      context.strokeRect(x + 8, y + 13, width - 16, height - 19);
+      context.fillStyle = "rgba(112, 237, 176, 0.62)";
+      context.fillRect(x + 13, y + 19, width - 26, 3);
+      context.fillStyle = "rgba(13, 31, 32, 0.9)";
+      for (let stripe = x + 17; stripe < x + width - 14; stripe += 17) {
+        context.fillRect(stripe, y + 27, 5, height - 39);
       }
     } else if (obstacle.kind === "platform") {
       context.fillStyle = "rgba(17, 37, 57, 0.96)";
@@ -1181,11 +1680,15 @@ function getBeamEndpoint(angle) {
       obstacle
     );
   }
-  recordHit(
-    getRayRectangleDistance(periscope.x, periscope.y, directionX, directionY, trainingReceiver),
-    "receiver",
-    trainingReceiver
-  );
+  if (trainingReceiver.enabled) {
+    if (trainingReceiver.enabled) {
+      recordHit(
+        getRayRectangleDistance(periscope.x, periscope.y, directionX, directionY, trainingReceiver),
+        "receiver",
+        trainingReceiver
+      );
+    }
+  }
 
   return {
     x: periscope.x + directionX * distance,
@@ -1343,6 +1846,9 @@ function drawMirrorImpact(time) {
 }
 
 function drawPeriscope(time) {
+  if (!periscope.enabled) {
+    return;
+  }
   const outputAngle = normalizeAngle(periscope.mirrorAngle * 2);
   let beamEnd = null;
 
@@ -1467,6 +1973,11 @@ function setPeriscopeHint(message) {
 }
 
 function updatePeriscope(deltaSeconds) {
+  if (!periscope.enabled) {
+    periscope.nearby = false;
+    periscope.active = false;
+    return;
+  }
   periscope.nearby = Math.hypot(player.x - periscope.x, player.y - periscope.y) <= periscope.interactionRange;
   const nearbySwitch = getNearbySwitch();
   if ((periscope.nearby || nearbySwitch) && periscope.feedback.startsWith("OUT OF RANGE")) {
@@ -1488,8 +1999,9 @@ function updatePeriscope(deltaSeconds) {
     setPeriscopeHint("PERISCOPE ACTIVE — hold left/right arrows to rotate; press E to disengage.");
   } else if (nearbySwitch) {
     const door = getDoorForSwitch(nearbySwitch);
-    if (nearbySwitch.id === "east-switch" && !trainingReceiver.charged) {
-      setPeriscopeHint("EAST GATE locked — align the beam to Receiver R-01 first.");
+    if (isReceiverGateLocked(nearbySwitch)) {
+      const receiverLabel = currentLevelId === 1 ? "R-01" : "R-02";
+      setPeriscopeHint(`${nearbySwitch.label} locked — align the beam to Receiver ${receiverLabel} first.`);
     } else {
       setPeriscopeHint(
         door.targetOpen
@@ -1509,44 +2021,82 @@ function updateTrainingLevel(deltaSeconds) {
     return;
   }
 
-  const beamEnd = periscope.active
-    ? getBeamEndpoint(normalizeAngle(periscope.mirrorAngle * 2))
-    : null;
-  trainingReceiver.illuminated = Boolean(beamEnd && beamEnd.hitObject === trainingReceiver);
-
-  if (!trainingReceiver.charged) {
-    trainingReceiver.charge = trainingReceiver.illuminated
-      ? Math.min(trainingReceiver.chargeTime, trainingReceiver.charge + deltaSeconds)
-      : Math.max(0, trainingReceiver.charge - deltaSeconds * 0.8);
-
-    if (trainingReceiver.charge >= trainingReceiver.chargeTime) {
-      trainingReceiver.charged = true;
-      periscope.feedback = "RECEIVER R-01 CHARGED // EAST GATE READY";
-      periscope.feedbackTimer = 2;
-      setPeriscopeHint(periscope.feedback);
-    }
-  }
-
-  const eastSwitch = energySwitches.find((energySwitch) => energySwitch.id === "east-switch");
-  trainingExitDoor.targetOpen = trainingReceiver.charged && eastSwitch.active;
-
   let objective;
-  if (!trainingReceiver.charged) {
-    objective = "1/3 // Align the periscope beam to Receiver R-01.";
-  } else if (!eastSwitch.active) {
-    objective = "2/3 // Reach the EAST GATE switch and press E.";
+  if (currentLevelId === 3) {
+    const activeSwitchCount = energySwitches.filter((energySwitch) => energySwitch.active).length;
+    trainingExitDoor.targetOpen = activeSwitchCount === energySwitches.length;
+    if (activeSwitchCount === 0) {
+      objective = "1/3 // Reach SECURITY A along the safe corridor.";
+    } else if (activeSwitchCount < energySwitches.length) {
+      objective = "2/3 // Cross the open bulkhead; activate SECURITY B.";
+    } else {
+      objective = "3/3 // Both gates are open. Reach the SECURITY EXIT.";
+    }
   } else {
-    objective = "3/3 // Reach the glowing EXIT marker at the east wall.";
+    const beamEnd = periscope.active
+      ? getBeamEndpoint(normalizeAngle(periscope.mirrorAngle * 2))
+      : null;
+    trainingReceiver.illuminated = Boolean(beamEnd && beamEnd.hitObject === trainingReceiver);
+
+    if (!trainingReceiver.charged) {
+      trainingReceiver.charge = trainingReceiver.illuminated
+        ? Math.min(trainingReceiver.chargeTime, trainingReceiver.charge + deltaSeconds)
+        : Math.max(0, trainingReceiver.charge - deltaSeconds * 0.8);
+
+      if (trainingReceiver.charge >= trainingReceiver.chargeTime) {
+        trainingReceiver.charged = true;
+        periscope.feedback = currentLevelId === 1
+          ? "RECEIVER R-01 CHARGED // EAST GATE READY"
+          : "RECEIVER R-02 CHARGED // TRANSIT RELAY READY";
+        periscope.feedbackTimer = 2;
+        setPeriscopeHint(periscope.feedback);
+      }
+    }
+
+    const requiredSwitchId = currentLevelId === 1 ? "east-switch" : "relay-switch";
+    const requiredSwitch = energySwitches.find((energySwitch) => energySwitch.id === requiredSwitchId);
+    if (!requiredSwitch) {
+      throw new Error(`Level ${currentLevelId} is missing its required progression switch.`);
+    }
+    trainingExitDoor.targetOpen = trainingReceiver.charged && requiredSwitch.active;
+    if (!trainingReceiver.charged) {
+      objective = currentLevelId === 1
+        ? "1/3 // Align the periscope beam to Receiver R-01."
+        : "1/3 // Align the periscope beam to Receiver R-02.";
+    } else if (!requiredSwitch.active) {
+      objective = currentLevelId === 1
+        ? "2/3 // Reach the EAST GATE switch and press E."
+        : "2/3 // Activate the TRANSIT RELAY switch.";
+    } else {
+      objective = "3/3 // Reach the glowing EXIT marker at the east wall.";
+    }
   }
   if (levelObjective.textContent !== objective) {
     levelObjective.textContent = objective;
   }
 
+  if (currentLevelId === 3) {
+    const nearbySwitch = getNearbySwitch();
+    const scanned = securitySentries.some((sentry) => sentry.detecting);
+    if (nearbySwitch) {
+      setPeriscopeHint(
+        scanned
+          ? "SCANNED — break line of sight behind marked cover."
+          : `In range — press E to activate ${nearbySwitch.label}.`
+      );
+    } else if (scanned) {
+      setPeriscopeHint("SECURITY SCAN — use marked cover or the safe corridors.");
+    } else if (trainingExitDoor.targetOpen) {
+      setPeriscopeHint("Both security gates are open — reach the exit at the east wall.");
+    } else {
+      setPeriscopeHint("Stay out of the scan cones; marked cover blocks sentry sight.");
+    }
+  }
+
   const atExit = Math.hypot(player.x - trainingLevel.exitX, player.y - trainingLevel.exitY) <=
     trainingLevel.exitRange;
   if (trainingExitDoor.openAmount >= 0.97 && atExit) {
-    trainingLevel.completed = true;
-    showScreen("completed");
+    completeCurrentLevel();
   }
 }
 
@@ -1566,8 +2116,16 @@ function interactWithPeriscope() {
 }
 
 function interactWithSwitch(energySwitch) {
-  if (energySwitch.id === "east-switch" && !trainingReceiver.charged) {
-    periscope.feedback = "EAST GATE LOCKED // CHARGE RECEIVER R-01 FIRST";
+  if (isReceiverGateLocked(energySwitch)) {
+    const receiverLabel = currentLevelId === 1 ? "R-01" : "R-02";
+    periscope.feedback = `${energySwitch.label} LOCKED // CHARGE RECEIVER ${receiverLabel} FIRST`;
+    periscope.feedbackTimer = 2;
+    setPeriscopeHint(periscope.feedback);
+    return;
+  }
+
+  if (currentLevelId === 3 && securitySentries.some((sentry) => sentry.detecting)) {
+    periscope.feedback = "SECURITY SCAN // HIDE IN COVER BEFORE USING THE SWITCH";
     periscope.feedbackTimer = 2;
     setPeriscopeHint(periscope.feedback);
     return;
@@ -1813,7 +2371,23 @@ function gameLoop(timestamp) {
   window.requestAnimationFrame(gameLoop);
 }
 
-function startTrainingLevel() {
+function startLevel(levelId) {
+  if ((levelId === 2 && !levelProgress[1]) || (levelId === 3 && !levelProgress[2])) {
+    updateLevelSelectAvailability();
+    showScreen("levels");
+    return;
+  }
+
+  currentLevelId = levelId;
+  loadLevelLayout(levelId);
+  const definition = levelDefinitions[levelId];
+  document.body.classList.toggle("security-level", levelId === 3);
+  playTitle.textContent = definition.title;
+  playControls.innerHTML = levelId === 3
+    ? "<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move · <kbd>E</kbd> use switches · hide behind cover."
+    : "<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move · <kbd>E</kbd> interact · left/right rotate the linked mirror.";
+  playSectorLabel.textContent = definition.sector;
+
   player.x = trainingLevel.spawnX;
   player.y = trainingLevel.spawnY;
   player.angle = 0;
@@ -1848,8 +2422,10 @@ function startTrainingLevel() {
   trainingReceiver.charge = 0;
   trainingReceiver.illuminated = false;
   trainingReceiver.charged = false;
+  trainingReceiver.chargeTime = levelId === 2 ? 0.9 : trainingReceiver.chargeTime;
   trainingLevel.completed = false;
   periscope.mirrorAngle = Math.PI / 4;
+  periscope.interactionRange = 138;
   periscope.active = false;
   periscope.nearby = false;
   periscope.feedback = "";
@@ -1857,16 +2433,35 @@ function startTrainingLevel() {
   periscope.lastHint = "";
   worldTime = 0;
   animationTime = 0;
-  levelObjective.textContent = "1/3 // Align the periscope beam to Receiver R-01.";
+  levelObjective.textContent = levelId === 3
+    ? "1/3 // Reach SECURITY A along the safe corridor."
+    : levelId === 2
+      ? "1/3 // Align the periscope beam to Receiver R-02."
+      : "1/3 // Align the periscope beam to Receiver R-01.";
+  setPeriscopeHint(levelId === 3
+    ? "Stay out of the scan cones; marked cover blocks sentry sight."
+    : "Approach the Filament Core and press E to interact.");
   hazardAlert.textContent = "";
   updateHealthDisplay();
   showScreen("play");
 }
 
+function startTrainingLevel() {
+  startLevel(1);
+}
+
 document.getElementById("play-button").addEventListener("click", startTrainingLevel);
+document.getElementById("level-select-button").addEventListener("click", () => {
+  updateLevelSelectAvailability();
+  showScreen("levels");
+});
+for (const button of document.querySelectorAll("[data-level-start]")) {
+  button.addEventListener("click", () => startLevel(Number(button.dataset.levelStart)));
+}
 document.getElementById("instructions-button").addEventListener("click", () => showScreen("instructions"));
 document.getElementById("settings-button").addEventListener("click", () => showScreen("settings"));
-document.getElementById("retry-level-button").addEventListener("click", startTrainingLevel);
+retryLevelButton.addEventListener("click", () => startLevel(currentLevelId));
+continueLevelButton.addEventListener("click", () => startLevel(currentLevelId + 1));
 
 for (const button of document.querySelectorAll("[data-back-to-menu]")) {
   button.addEventListener("click", () => showScreen("menu"));
@@ -1882,6 +2477,8 @@ motionSetting.addEventListener("change", (event) => {
   reduceMotion = event.currentTarget.checked;
   document.body.classList.toggle("reduce-motion", reduceMotion);
 });
+
+updateLevelSelectAvailability();
 
 // E toggles nearby interaction; arrows rotate while linked, and held movement keys remain smooth.
 document.addEventListener("keydown", (event) => {
