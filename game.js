@@ -9,6 +9,7 @@ const instructionsScreen = document.getElementById("instructions-screen");
 const settingsScreen = document.getElementById("settings-screen");
 const levelSelectScreen = document.getElementById("level-select-screen");
 const playScreen = document.getElementById("play-screen");
+const gameOverScreen = document.getElementById("game-over-screen");
 const levelCompleteScreen = document.getElementById("level-complete-screen");
 const screens = {
   menu: menuScreen,
@@ -16,6 +17,7 @@ const screens = {
   settings: settingsScreen,
   levels: levelSelectScreen,
   play: playScreen,
+  gameOver: gameOverScreen,
   completed: levelCompleteScreen
 };
 
@@ -25,6 +27,9 @@ if (!context) {
 
 let activeScreen = "menu";
 let currentLevelId = 1;
+let playerScore = 0;
+let levelScoreBaseline = 0;
+const puzzleBonusesEarned = new Set();
 const levelProgress = {
   1: localStorage.getItem("g1118.level1-complete") === "true",
   2: localStorage.getItem("g1118.level2-complete") === "true",
@@ -50,6 +55,9 @@ let previousFrameTime = 0;
 const PLAYER_RADIUS = 22;
 const PLAYER_SPEED = 230;
 const MAX_PLAYER_HEALTH = 100;
+const ENERGY_CELL_POINTS = 100;
+const PUZZLE_BONUS_POINTS = 200;
+const LEVEL_COMPLETION_BONUS = 500;
 const player = {
   x: WIDTH / 2,
   y: 610,
@@ -61,7 +69,9 @@ const player = {
   invincibilityTimer: 0,
   damageAnimationTimer: 0,
   damageMessageTimer: 0,
-  damageMessage: ""
+  damageMessage: "",
+  scoreMessageTimer: 0,
+  scoreMessage: ""
 };
 const pressedKeys = new Set();
 const obstacles = [
@@ -162,6 +172,7 @@ const trainingLevel = {
   exitRange: 34,
   completed: false
 };
+let energyCells = [];
 const anodeHazards = [
   { id: "west-anode", x: 320, y: 344, width: 48, height: 64, damage: 24, label: "ANODE // OVERHEAT" },
   { id: "east-anode", x: 936, y: 344, width: 48, height: 64, damage: 24, label: "ANODE // OVERHEAT" }
@@ -215,6 +226,8 @@ const periscopeHint = document.getElementById("periscope-hint");
 const playerHealthLabel = document.getElementById("player-health");
 const healthMeter = document.getElementById("health-meter");
 const healthFill = document.getElementById("health-fill");
+const scoreLabel = document.getElementById("player-score");
+const currentLevelLabel = document.getElementById("hud-current-level");
 const hazardAlert = document.getElementById("hazard-alert");
 const levelObjective = document.getElementById("level-objective");
 const playTitle = document.getElementById("play-title");
@@ -227,6 +240,10 @@ const completionStamp = document.getElementById("completion-stamp");
 const continueLevelButton = document.getElementById("continue-level-button");
 const continueLevelLabel = document.getElementById("continue-level-label");
 const retryLevelButton = document.getElementById("retry-level-button");
+const restartLevelButton = document.getElementById("restart-level-button");
+const gameOverDescription = document.getElementById("game-over-description");
+const gameOverScore = document.getElementById("game-over-score");
+const completionScore = document.getElementById("completion-score");
 const receiverSequenceStatus = document.getElementById("receiver-sequence-status");
 
 document.body.classList.toggle("reduce-motion", reduceMotion);
@@ -259,6 +276,11 @@ const levelOneLayout = {
   anodes: copyEntities(anodeHazards),
   lasers: copyEntities(laserZones),
   sentries: copyEntities(securitySentries),
+  energyCells: [
+    { id: "training-cell-a", x: 350, y: 610, radius: 13, points: ENERGY_CELL_POINTS },
+    { id: "training-cell-b", x: 640, y: 430, radius: 13, points: ENERGY_CELL_POINTS },
+    { id: "training-cell-c", x: 1010, y: 610, radius: 13, points: ENERGY_CELL_POINTS }
+  ],
   periscope: { x: periscope.x, y: periscope.y, enabled: true }
 };
 
@@ -376,6 +398,11 @@ const levelTwoLayout = {
     heading: 0,
     detecting: false
   }],
+  energyCells: [
+    { id: "transit-cell-a", x: 350, y: 610, radius: 13, points: ENERGY_CELL_POINTS },
+    { id: "transit-cell-b", x: 640, y: 450, radius: 13, points: ENERGY_CELL_POINTS },
+    { id: "transit-cell-c", x: 1010, y: 610, radius: 13, points: ENERGY_CELL_POINTS }
+  ],
   periscope: { x: 640, y: 314, enabled: true }
 };
 
@@ -578,6 +605,11 @@ const levelThreeLayout = {
       detecting: false
     }
   ],
+  energyCells: [
+    { id: "security-cell-a", x: 340, y: 610, radius: 13, points: ENERGY_CELL_POINTS },
+    { id: "security-cell-b", x: 710, y: 610, radius: 13, points: ENERGY_CELL_POINTS },
+    { id: "security-cell-c", x: 1140, y: 610, radius: 13, points: ENERGY_CELL_POINTS }
+  ],
   periscope: { x: -100, y: -100, enabled: false }
 };
 
@@ -772,6 +804,11 @@ const levelFourLayout = {
     }
   ],
   sentries: [],
+  energyCells: [
+    { id: "reactor-cell-a", x: 350, y: 620, radius: 13, points: ENERGY_CELL_POINTS },
+    { id: "reactor-cell-b", x: 800, y: 620, radius: 13, points: ENERGY_CELL_POINTS },
+    { id: "reactor-cell-c", x: 1160, y: 620, radius: 13, points: ENERGY_CELL_POINTS }
+  ],
   periscope: { x: 640, y: 314, enabled: true }
 };
 
@@ -1063,6 +1100,11 @@ const levelFiveLayout = {
       detecting: false
     }
   ],
+  energyCells: [
+    { id: "escape-cell-a", x: 330, y: 610, radius: 13, points: ENERGY_CELL_POINTS },
+    { id: "escape-cell-b", x: 700, y: 620, radius: 13, points: ENERGY_CELL_POINTS },
+    { id: "escape-cell-c", x: 1000, y: 620, radius: 13, points: ENERGY_CELL_POINTS }
+  ],
   periscope: { x: 640, y: 314, enabled: true }
 };
 
@@ -1090,6 +1132,7 @@ function loadLevelLayout(levelId) {
   replaceEntities(anodeHazards, layout.anodes);
   replaceEntities(laserZones, layout.lasers);
   replaceEntities(securitySentries, layout.sentries);
+  energyCells = copyEntities(layout.energyCells || []);
   activeReceivers = copyEntities(layout.receivers || [layout.receiver]);
   if (activeReceivers.length === 0) {
     throw new Error(`Level ${levelId} must define at least one receiver.`);
@@ -1140,8 +1183,32 @@ function updateLevelSelectAvailability() {
   document.getElementById("level-progress-fill").style.width = `${completedCount / 5 * 100}%`;
 }
 
+function updateScoreDisplay() {
+  const formattedScore = playerScore.toLocaleString("en-US");
+  scoreLabel.textContent = formattedScore;
+  completionScore.textContent = formattedScore;
+  gameOverScore.textContent = formattedScore;
+}
+
+function addScore(points) {
+  playerScore += points;
+  updateScoreDisplay();
+}
+
+function awardPuzzleBonus(puzzleId) {
+  if (puzzleBonusesEarned.has(puzzleId)) {
+    return;
+  }
+  puzzleBonusesEarned.add(puzzleId);
+  addScore(PUZZLE_BONUS_POINTS);
+}
+
 function completeCurrentLevel() {
+  if (trainingLevel.completed) {
+    return;
+  }
   trainingLevel.completed = true;
+  addScore(LEVEL_COMPLETION_BONUS);
   levelProgress[currentLevelId] = true;
   localStorage.setItem(`g1118.level${currentLevelId}-complete`, "true");
   updateLevelSelectAvailability();
@@ -1806,10 +1873,12 @@ function updateSecuritySentries(deltaSeconds) {
 
 function updateHealthDisplay() {
   const health = Math.max(0, Math.round(player.health));
-  playerHealthLabel.textContent = `${health}%`;
+  playerHealthLabel.textContent = `${health} HP`;
   healthMeter.setAttribute("aria-valuenow", String(health));
   healthFill.style.width = `${health}%`;
-  healthMeter.dataset.state = health <= 35 ? "critical" : health <= 65 ? "warning" : "stable";
+  const state = health <= 35 ? "critical" : health <= 65 ? "warning" : "stable";
+  healthMeter.dataset.state = state;
+  playerHealthLabel.dataset.state = state;
 }
 
 function damagePlayer(amount, source) {
@@ -1821,17 +1890,65 @@ function damagePlayer(amount, source) {
   player.invincibilityTimer = 1.2;
   player.damageAnimationTimer = 0.48;
   player.damageMessageTimer = 1.7;
-  player.damageMessage = `SUIT HIT // ${source} // ${Math.round(player.health)}% INTEGRITY`;
+  player.damageMessage = `SUIT HIT // ${source} // ${Math.round(player.health)} HP REMAINING`;
 
   if (player.health === 0) {
-    player.x = trainingLevel.spawnX;
-    player.y = trainingLevel.spawnY;
-    player.health = MAX_PLAYER_HEALTH;
-    player.invincibilityTimer = 2;
-    player.damageMessage = "SUIT BREACH // RETURNED TO ENTRY";
+    gameOverDescription.textContent =
+      `${levelDefinitions[currentLevelId].title} // Suit integrity depleted. Restart this level to try again.`;
+    showScreen("gameOver");
   }
 
   updateHealthDisplay();
+}
+
+function collectEnergyCells() {
+  if (activeScreen !== "play") {
+    return;
+  }
+
+  for (const cell of energyCells) {
+    if (
+      !cell.collected &&
+      Math.hypot(player.x - cell.x, player.y - cell.y) <= PLAYER_RADIUS + cell.radius
+    ) {
+      cell.collected = true;
+      addScore(cell.points);
+      player.scoreMessageTimer = 1.5;
+      player.scoreMessage = `ENERGY CELL // +${cell.points} POINTS`;
+    }
+  }
+}
+
+function drawEnergyCells(time) {
+  for (const cell of energyCells) {
+    if (cell.collected) {
+      continue;
+    }
+
+    const pulse = reduceMotion ? 1 : 0.82 + Math.sin(time * 0.006 + cell.x) * 0.12;
+    context.save();
+    context.translate(cell.x, cell.y);
+    context.rotate(reduceMotion ? Math.PI / 4 : time * 0.0012 + Math.PI / 4);
+    context.globalAlpha = pulse;
+    context.shadowColor = "#75f6e2";
+    context.shadowBlur = 16;
+    context.fillStyle = "rgba(54, 222, 201, 0.26)";
+    context.strokeStyle = "#83ffe8";
+    context.lineWidth = 2;
+    context.beginPath();
+    context.roundRect(-9, -9, 18, 18, 3);
+    context.fill();
+    context.stroke();
+    context.shadowBlur = 0;
+    context.fillStyle = "#d9fff3";
+    context.fillRect(-2, -2, 4, 4);
+    context.restore();
+
+    context.fillStyle = "#9ef6e6";
+    context.font = "7px Consolas, monospace";
+    context.textAlign = "center";
+    context.fillText(`ENERGY CELL // +${cell.points}`, cell.x, cell.y + 25);
+  }
 }
 
 function updateThreats(deltaSeconds) {
@@ -1839,6 +1956,7 @@ function updateThreats(deltaSeconds) {
   player.invincibilityTimer = Math.max(0, player.invincibilityTimer - deltaSeconds);
   player.damageAnimationTimer = Math.max(0, player.damageAnimationTimer - deltaSeconds);
   player.damageMessageTimer = Math.max(0, player.damageMessageTimer - deltaSeconds);
+  player.scoreMessageTimer = Math.max(0, player.scoreMessageTimer - deltaSeconds);
   updateSecuritySentries(deltaSeconds);
 
   if (activeScreen === "play" && player.invincibilityTimer <= 0) {
@@ -1865,6 +1983,8 @@ function updateThreats(deltaSeconds) {
   let alert = "";
   if (player.damageMessageTimer > 0) {
     alert = player.damageMessage;
+  } else if (player.scoreMessageTimer > 0) {
+    alert = player.scoreMessage;
   } else if (securitySentries.some((sentry) => sentry.detecting)) {
     alert = "SECURITY SCAN // BREAK LINE OF SIGHT";
   } else if (!reactorStable && anodeHazards.some((anode) =>
@@ -2814,6 +2934,7 @@ function updateReactorReceivers(deltaSeconds) {
       : Math.max(0, targetReceiver.charge - deltaSeconds * 0.8);
     if (targetReceiver.charge >= targetReceiver.chargeTime) {
       targetReceiver.charged = true;
+      awardPuzzleBonus(targetReceiver.id);
       reactorReceiverIndex += 1;
       const nextReceiver = activeReceivers[reactorReceiverIndex];
       periscope.feedback = nextReceiver
@@ -2845,6 +2966,7 @@ function updateFinalReceivers(deltaSeconds) {
       : Math.max(0, targetReceiver.charge - deltaSeconds * 0.8);
     if (targetReceiver.charge >= targetReceiver.chargeTime) {
       targetReceiver.charged = true;
+      awardPuzzleBonus(targetReceiver.id);
       finalReceiverIndex += 1;
       const nextReceiver = activeReceivers[finalReceiverIndex];
       periscope.feedback = nextReceiver
@@ -3013,6 +3135,7 @@ function updateTrainingLevel(deltaSeconds) {
 
       if (trainingReceiver.charge >= trainingReceiver.chargeTime) {
         trainingReceiver.charged = true;
+        awardPuzzleBonus(trainingReceiver.id);
         periscope.feedback = currentLevelId === 1
           ? "RECEIVER R-01 CHARGED // EAST GATE READY"
           : "RECEIVER R-02 CHARGED // TRANSIT RELAY READY";
@@ -3111,6 +3234,7 @@ function interactWithSwitch(energySwitch) {
     }
 
     energySwitch.active = true;
+    awardPuzzleBonus(energySwitch.id);
     const door = getDoorForSwitch(energySwitch);
     if (!door) {
       throw new Error(`Final escape switch ${energySwitch.id} is missing its linked door.`);
@@ -3148,6 +3272,7 @@ function interactWithSwitch(energySwitch) {
       }
 
       energySwitch.active = true;
+      awardPuzzleBonus(energySwitch.id);
       const door = getDoorForSwitch(energySwitch);
       if (!door) {
         throw new Error(`Reactor switch ${energySwitch.id} is missing its linked door.`);
@@ -3188,6 +3313,9 @@ function interactWithSwitch(energySwitch) {
 
   const door = getDoorForSwitch(energySwitch);
   energySwitch.active = !energySwitch.active;
+  if (energySwitch.active) {
+    awardPuzzleBonus(energySwitch.id);
+  }
   door.targetOpen = energySwitch.active;
   if (energySwitch.id === "east-switch" && energySwitch.active) {
     periscope.feedback = "EAST GATE ONLINE // TRAINING EXIT OPENING";
@@ -3402,6 +3530,7 @@ function render(time) {
     for (const receiver of activeReceivers) {
       drawTrainingReceiver(receiver, time);
     }
+    drawEnergyCells(worldTime);
   }
   drawPeriscope(time);
 
@@ -3420,6 +3549,7 @@ function gameLoop(timestamp) {
     animationTime += elapsed;
   }
   updatePlayer(deltaSeconds);
+  collectEnergyCells();
   updateDoors(deltaSeconds);
   updateThreats(deltaSeconds);
   updatePeriscope(deltaSeconds);
@@ -3428,7 +3558,7 @@ function gameLoop(timestamp) {
   window.requestAnimationFrame(gameLoop);
 }
 
-function startLevel(levelId) {
+function startLevel(levelId, preserveScore = false) {
   if (
     (levelId === 2 && !levelProgress[1]) ||
     (levelId === 3 && !levelProgress[2]) ||
@@ -3442,12 +3572,19 @@ function startLevel(levelId) {
 
   currentLevelId = levelId;
   loadLevelLayout(levelId);
+  if (!preserveScore) {
+    playerScore = 0;
+  }
+  levelScoreBaseline = playerScore;
+  puzzleBonusesEarned.clear();
+  updateScoreDisplay();
   const definition = levelDefinitions[levelId];
   document.body.classList.toggle("security-level", levelId === 3);
   document.body.classList.toggle("reactor-level", levelId === 4);
   document.body.classList.toggle("final-escape-level", levelId === 5);
   document.body.classList.remove("mission-victory");
   playTitle.textContent = definition.title;
+  currentLevelLabel.textContent = `LEVEL ${String(levelId).padStart(2, "0")}`;
   playControls.innerHTML = levelId === 3
     ? "<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move · <kbd>E</kbd> use switches · hide behind cover."
     : levelId === 5
@@ -3468,6 +3605,8 @@ function startLevel(levelId) {
   player.damageAnimationTimer = 0;
   player.damageMessageTimer = 0;
   player.damageMessage = "";
+  player.scoreMessageTimer = 0;
+  player.scoreMessage = "";
 
   for (const energySwitch of energySwitches) {
     energySwitch.active = false;
@@ -3550,7 +3689,11 @@ for (const button of document.querySelectorAll("[data-level-start]")) {
 document.getElementById("instructions-button").addEventListener("click", () => showScreen("instructions"));
 document.getElementById("settings-button").addEventListener("click", () => showScreen("settings"));
 retryLevelButton.addEventListener("click", () => startLevel(currentLevelId));
-continueLevelButton.addEventListener("click", () => startLevel(currentLevelId + 1));
+restartLevelButton.addEventListener("click", () => {
+  playerScore = levelScoreBaseline;
+  startLevel(currentLevelId, true);
+});
+continueLevelButton.addEventListener("click", () => startLevel(currentLevelId + 1, true));
 
 for (const button of document.querySelectorAll("[data-back-to-menu]")) {
   button.addEventListener("click", () => showScreen("menu"));
@@ -3568,6 +3711,7 @@ motionSetting.addEventListener("change", (event) => {
 });
 
 updateLevelSelectAvailability();
+updateScoreDisplay();
 
 // E toggles nearby interaction; arrows rotate while linked, and held movement keys remain smooth.
 document.addEventListener("keydown", (event) => {

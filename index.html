@@ -138,7 +138,7 @@
                 <article class="instruction-card">
                   <span class="instruction-index">05 / THREAT RESPONSE</span>
                   <h3>Avoid hostile systems</h3>
-                  <p>Stay clear of sentry scan cones and active laser lanes. Use cover to break line of sight; impacts drain suit integrity, and a breach returns you to the entry point.</p>
+                  <p>Stay clear of sentry scan cones and active laser lanes. Use cover to break line of sight; impacts drain health, and zero health ends the run.</p>
                 </article>
                 <article class="instruction-card">
                   <span class="instruction-index">06 / SECURITY ZONE</span>
@@ -154,6 +154,11 @@
                   <span class="instruction-index">08 / FINAL ESCAPE</span>
                   <h3>Break out of the facility</h3>
                   <p>Override security, align all three relay receivers, then cross the timed switch chain. Use cover to evade sentries and escape after the final reactor shutdown.</p>
+                </article>
+                <article class="instruction-card">
+                  <span class="instruction-index">09 / HEALTH & SCORE</span>
+                  <h3>Keep your suit online</h3>
+                  <p>Start with 100 HP. Collect glowing energy cells for points; charged receivers, switches and level completions award bonuses. If health reaches zero, restart the level.</p>
                 </article>
               </div>
               <p class="manual-note"><span>!</span> Progression: complete each level to unlock the next sector. Levels 4 and 5 require ordered beam and switch sequences.</p>
@@ -189,9 +194,13 @@
               <p class="eyebrow"><span class="eyebrow-mark"></span> <span id="play-sector-label">TRAINING SECTOR // 01</span></p>
               <h2 id="play-title">Level 1 // Training Lab</h2>
               <p id="play-controls"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move · <kbd>E</kbd> interact · left/right rotate the linked mirror.</p>
+              <div class="gameplay-stats" aria-label="Current level and score">
+                <div><span>CURRENT LEVEL</span><strong id="hud-current-level">LEVEL 01</strong></div>
+                <div><span>SCORE</span><strong id="player-score" aria-live="polite">0</strong></div>
+              </div>
               <div class="suit-status">
-                <div class="suit-status-header"><span>SUIT INTEGRITY</span><strong id="player-health">100%</strong></div>
-                <div class="health-meter" id="health-meter" role="meter" aria-label="Suit integrity" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+                <div class="suit-status-header"><span>PLAYER HEALTH</span><strong id="player-health">100 HP</strong></div>
+                <div class="health-meter" id="health-meter" role="meter" aria-label="Player health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
                   <span id="health-fill"></span>
                 </div>
               </div>
@@ -206,12 +215,31 @@
             </div>
           </section>
 
+          <section class="screen content-screen completed-screen" id="game-over-screen" aria-labelledby="game-over-title" aria-live="assertive" hidden>
+            <div class="content-panel game-over-panel">
+              <p class="eyebrow"><span class="eyebrow-mark"></span> SUIT INTEGRITY // 00</p>
+              <h2 id="game-over-title">GAME OVER</h2>
+              <p class="panel-intro" id="game-over-description">Health depleted. Restart the level to try again.</p>
+              <div class="score-summary">FINAL SCORE <strong id="game-over-score">0</strong></div>
+              <button class="menu-button primary-button" id="restart-level-button" type="button">
+                <span class="button-icon play-icon" aria-hidden="true"></span>
+                <span>Restart Level</span>
+                <span class="button-arrow" aria-hidden="true">↻</span>
+              </button>
+              <button class="menu-button back-button" data-back-to-menu type="button">
+                <span class="button-icon" aria-hidden="true">←</span>
+                <span>Return to menu</span>
+              </button>
+            </div>
+          </section>
+
           <section class="screen content-screen completed-screen" id="level-complete-screen" aria-labelledby="level-complete-title" aria-live="polite" hidden>
             <div class="content-panel completion-panel">
               <p class="eyebrow"><span class="eyebrow-mark"></span> <span id="completion-sector-label">TRAINING SECTOR // 01</span></p>
               <h2 id="level-complete-title">Level 1 Complete</h2>
               <p class="panel-intro" id="completion-description">Receiver R-01 is aligned. The exit is secure and the training sequence is complete.</p>
               <div class="completion-stamp" id="completion-stamp">FILAMENT ARRAY // ONLINE</div>
+              <div class="score-summary">CURRENT SCORE <strong id="completion-score">0</strong></div>
               <button class="menu-button primary-button" id="continue-level-button" type="button" hidden>
                 <span class="button-icon play-icon" aria-hidden="true"></span>
                 <span id="continue-level-label">Continue</span>
