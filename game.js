@@ -330,6 +330,7 @@ const trainingLevel = {
   completed: false
 };
 let energyCells = [];
+const collectionBursts = [];
 const anodeHazards = [
   { id: "west-anode", x: 320, y: 344, width: 48, height: 64, damage: 24, label: "ANODE // OVERHEAT" },
   { id: "east-anode", x: 936, y: 344, width: 48, height: 64, damage: 24, label: "ANODE // OVERHEAT" }
@@ -370,6 +371,7 @@ const periscope = {
   x: 640,
   y: 314,
   mirrorAngle: Math.PI / 4,
+  rotationVelocity: 0,
   interactionRange: 138,
   active: false,
   nearby: false,
@@ -1536,7 +1538,9 @@ function drawDoors(time) {
     context.strokeStyle = accent;
     context.lineWidth = 1.5;
     context.shadowColor = accent;
-    context.shadowBlur = door.openAmount > 0.01 ? 12 : 5;
+    context.shadowBlur = door.targetOpen
+      ? 8 + pulse * 5
+      : door.openAmount > 0.01 ? 8 : 4;
     context.beginPath();
     context.roundRect(panel.x, panel.y, panel.width, panel.height, 3);
     context.fill();
@@ -1550,6 +1554,22 @@ function drawDoors(time) {
       context.moveTo(panel.x + 3, offset);
       context.lineTo(panel.x + panel.width - 3, offset);
       context.stroke();
+    }
+
+    if (door.targetOpen && door.openAmount < 0.97) {
+      const sweep = reduceMotion ? 0.5 : (time * 0.00022) % 1;
+      context.fillStyle = accent;
+      context.globalAlpha = 0.55;
+      context.shadowColor = accent;
+      context.shadowBlur = 7;
+      context.fillRect(
+        panel.x + panel.width / 2 - 1,
+        panel.y + sweep * Math.max(0, panel.height - 8),
+        2,
+        8
+      );
+      context.globalAlpha = 1;
+      context.shadowBlur = 0;
     }
 
     context.fillStyle = accent;
@@ -1632,11 +1652,21 @@ function drawEnergySwitches(time) {
     context.fill();
     context.fillStyle = active ? color : "#536d84";
     context.shadowColor = color;
-    context.shadowBlur = active ? 14 : 3;
+    context.shadowBlur = active ? 10 + pulse * 5 : 3;
     context.beginPath();
     context.arc(x, active ? y - 10 : y - 1, 7, 0, Math.PI * 2);
     context.fill();
     context.shadowBlur = 0;
+
+    if (active) {
+      context.strokeStyle = color;
+      context.globalAlpha = 0.4 + pulse * 0.45;
+      context.lineWidth = 1;
+      context.beginPath();
+      context.arc(x, y - 10, 12 + pulse * 2, 0, Math.PI * 2);
+      context.stroke();
+      context.globalAlpha = 1;
+    }
 
     context.fillStyle = color;
     context.globalAlpha = active ? pulse : 0.45;
@@ -1959,11 +1989,13 @@ function drawHazards(time) {
   }
 }
 
-function drawSecuritySentries() {
+function drawSecuritySentries(time) {
   for (const sentry of securitySentries) {
     const { x, y, heading, detectionRange, fieldOfView, detecting, radius } = sentry;
     const coneColor = detecting ? "rgba(255, 66, 94, 0.19)" : "rgba(180, 119, 255, 0.085)";
     const coneStroke = detecting ? "rgba(255, 91, 116, 0.62)" : "rgba(176, 132, 255, 0.25)";
+    const hover = reduceMotion ? 0 : Math.sin(time * 0.006 + x) * 1.2;
+    const pulse = reduceMotion ? 0.7 : 0.55 + (Math.sin(time * 0.009 + x) + 1) * 0.18;
 
     context.save();
     context.fillStyle = coneColor;
@@ -1975,13 +2007,13 @@ function drawSecuritySentries() {
     context.fill();
     context.stroke();
 
-    context.translate(x, y);
+    context.translate(x, y + hover);
     context.rotate(heading);
     context.fillStyle = "#111b2d";
     context.strokeStyle = detecting ? "#ff647d" : "#aa8aff";
     context.lineWidth = 1.5;
     context.shadowColor = detecting ? "#ff526f" : "#9c77ff";
-    context.shadowBlur = detecting ? 16 : 9;
+    context.shadowBlur = (detecting ? 14 : 7) + pulse * 6;
     context.beginPath();
     context.roundRect(-18, -12, 36, 24, 7);
     context.fill();
@@ -1993,12 +2025,20 @@ function drawSecuritySentries() {
     context.fillRect(7, -16, 8, 4);
     context.fillRect(-15, 12, 8, 4);
     context.fillRect(7, 12, 8, 4);
+    context.strokeStyle = detecting ? "rgba(255, 100, 125, 0.72)" : "rgba(124, 233, 238, 0.58)";
+    context.lineWidth = 1;
+    context.beginPath();
+    context.arc(6, 0, 10 + pulse, -0.75, 0.75);
+    context.stroke();
     context.fillStyle = detecting ? "#ff526f" : "#7ce9ee";
     context.shadowColor = context.fillStyle;
     context.shadowBlur = 9;
+    context.save();
+    context.rotate(reduceMotion ? 0 : Math.sin(time * 0.003 + x) * 0.45);
     context.beginPath();
     context.ellipse(6, 0, 5, 7, 0, 0, Math.PI * 2);
     context.fill();
+    context.restore();
     context.shadowBlur = 0;
     context.fillStyle = "#c2d7e5";
     context.font = "7px Consolas, monospace";
@@ -2104,11 +2144,56 @@ function collectEnergyCells() {
       Math.hypot(player.x - cell.x, player.y - cell.y) <= PLAYER_RADIUS + cell.radius
     ) {
       cell.collected = true;
+      collectionBursts.push({ x: cell.x, y: cell.y, age: 0 });
       addScore(cell.points);
       player.scoreMessageTimer = 1.5;
       player.scoreMessage = `ENERGY CELL // +${cell.points} POINTS`;
     }
   }
+}
+
+function updateCollectionBursts(deltaSeconds) {
+  for (let index = collectionBursts.length - 1; index >= 0; index -= 1) {
+    collectionBursts[index].age += deltaSeconds;
+    if (collectionBursts[index].age >= 0.55) {
+      collectionBursts.splice(index, 1);
+    }
+  }
+}
+
+function drawCollectionBursts() {
+  if (collectionBursts.length === 0) {
+    return;
+  }
+
+  context.save();
+  context.globalCompositeOperation = "lighter";
+  context.lineWidth = 1.5;
+  for (const burst of collectionBursts) {
+    const progress = reduceMotion ? 0.3 : burst.age / 0.55;
+    const alpha = reduceMotion ? 0.55 : 1 - progress;
+    const ringRadius = 7 + progress * 31;
+    context.globalAlpha = alpha;
+    context.strokeStyle = "#9cfff0";
+    context.shadowColor = "#62f2dc";
+    context.shadowBlur = 10 * alpha;
+    context.beginPath();
+    context.arc(burst.x, burst.y, ringRadius, 0, Math.PI * 2);
+    context.stroke();
+    context.shadowBlur = 0;
+
+    for (let particle = 0; particle < 8; particle += 1) {
+      const angle = particle * Math.PI / 4 + (reduceMotion ? 0 : progress * 1.4);
+      const distance = 6 + progress * 30 + (particle % 2) * 3;
+      const x = burst.x + Math.cos(angle) * distance;
+      const y = burst.y + Math.sin(angle) * distance;
+      context.fillStyle = particle % 2 === 0 ? "#eaffff" : "#7cf5df";
+      context.beginPath();
+      context.arc(x, y, (1.8 - progress) * (particle % 2 === 0 ? 1 : 0.8), 0, Math.PI * 2);
+      context.fill();
+    }
+  }
+  context.restore();
 }
 
 function drawEnergyCells(time) {
@@ -2522,6 +2607,14 @@ function drawAmbientEffects(time) {
     scan.addColorStop(1, "rgba(84, 196, 226, 0)");
     context.fillStyle = scan;
     context.fillRect(ROOM_WALL, scanY - 14, WIDTH - ROOM_WALL * 2, 28);
+
+    const scanX = ROOM_WALL + ((time * 0.012) % (WIDTH - ROOM_WALL * 2));
+    const crossScan = context.createLinearGradient(scanX - 18, 0, scanX + 18, 0);
+    crossScan.addColorStop(0, "rgba(111, 226, 238, 0)");
+    crossScan.addColorStop(0.5, "rgba(111, 226, 238, 0.025)");
+    crossScan.addColorStop(1, "rgba(111, 226, 238, 0)");
+    context.fillStyle = crossScan;
+    context.fillRect(scanX - 18, ROOM_WALL, 36, HEIGHT - ROOM_WALL * 2);
   }
 
   if (!particlesEnabled) {
@@ -2610,14 +2703,48 @@ function drawEquipment(time) {
     } else if (obstacle.kind === "core") {
       const centerX = x + width / 2;
       const centerY = y + height / 2 - 2;
+      const filamentPulse = reduceMotion ? 0.5 : 0.5 + Math.sin(time * 0.006) * 0.5;
       const glow = context.createRadialGradient(centerX, centerY, 2, centerX, centerY, 43);
-      glow.addColorStop(0, "rgba(134, 255, 238, 0.9)");
-      glow.addColorStop(0.25, "rgba(66, 194, 220, 0.5)");
+      glow.addColorStop(0, `rgba(180, 255, 244, ${0.72 + filamentPulse * 0.22})`);
+      glow.addColorStop(0.25, `rgba(66, 194, 220, ${0.35 + filamentPulse * 0.2})`);
       glow.addColorStop(1, "rgba(83, 99, 187, 0)");
       context.fillStyle = glow;
       context.beginPath();
       context.arc(centerX, centerY, 43, 0, Math.PI * 2);
       context.fill();
+      context.save();
+      context.globalCompositeOperation = "lighter";
+      context.strokeStyle = `rgba(198, 255, 248, ${0.55 + filamentPulse * 0.35})`;
+      context.lineWidth = 2;
+      context.shadowColor = "#8cfff3";
+      context.shadowBlur = reduceMotion ? 5 : 10 + filamentPulse * 8;
+      context.beginPath();
+      context.ellipse(
+        centerX,
+        centerY,
+        7 + filamentPulse * 2,
+        22,
+        reduceMotion ? 0 : time * 0.00055,
+        0,
+        Math.PI * 2
+      );
+      context.stroke();
+      context.beginPath();
+      context.ellipse(
+        centerX,
+        centerY,
+        7 + filamentPulse * 2,
+        22,
+        reduceMotion ? Math.PI / 2 : -time * 0.00055,
+        0,
+        Math.PI * 2
+      );
+      context.stroke();
+      context.fillStyle = "#edfffa";
+      context.beginPath();
+      context.arc(centerX, centerY, 3 + filamentPulse * 2, 0, Math.PI * 2);
+      context.fill();
+      context.restore();
       context.strokeStyle = "rgba(119, 231, 234, 0.8)";
       context.lineWidth = 2;
       context.beginPath();
@@ -2793,13 +2920,16 @@ function drawBeamParticles(startX, startY, endX, endY, time) {
     const progress = reduceMotion
       ? (index + 0.5) / 6
       : (time * (0.00018 + index * 0.000012) + index * 0.173) % 1;
-    const x = startX + distanceX * progress;
-    const y = startY + distanceY * progress;
-    const radius = index % 2 === 0 ? 1.8 : 1.15;
+    const flutter = reduceMotion ? 0 : Math.sin(time * 0.008 + index * 2.7) * 2.5;
+    const x = startX + distanceX * progress + perpendicularX * flutter;
+    const y = startY + distanceY * progress + perpendicularY * flutter;
+    const radius = (index % 2 === 0 ? 2 : 1.2) *
+      (reduceMotion ? 0.9 : 0.8 + (Math.sin(time * 0.01 + index) + 1) * 0.15);
 
+    context.globalAlpha = reduceMotion ? 0.9 : 0.72 + (Math.sin(time * 0.009 + index) + 1) * 0.14;
     context.fillStyle = index % 3 === 0 ? "#f5ffff" : "rgba(134, 241, 255, 0.9)";
     context.shadowColor = "#6ae9ff";
-    context.shadowBlur = 7;
+    context.shadowBlur = 5;
     context.beginPath();
     context.arc(x, y, radius, 0, Math.PI * 2);
     context.fill();
@@ -2820,6 +2950,7 @@ function drawBeamParticles(startX, startY, endX, endY, time) {
       );
       context.stroke();
     }
+    context.globalAlpha = 1;
   }
   context.restore();
 }
@@ -3064,7 +3195,15 @@ function updatePeriscope(deltaSeconds) {
   if (periscope.active) {
     const rotationDirection =
       Number(rotationKeys.has("ArrowRight")) - Number(rotationKeys.has("ArrowLeft"));
-    periscope.mirrorAngle = normalizeAngle(periscope.mirrorAngle + rotationDirection * 1.8 * deltaSeconds);
+    const targetVelocity = rotationDirection * 1.8;
+    const easing = 1 - Math.exp(-deltaSeconds * 12);
+    periscope.rotationVelocity += (targetVelocity - periscope.rotationVelocity) * easing;
+    if (rotationDirection === 0 && Math.abs(periscope.rotationVelocity) < 0.002) {
+      periscope.rotationVelocity = 0;
+    }
+    periscope.mirrorAngle = normalizeAngle(
+      periscope.mirrorAngle + periscope.rotationVelocity * deltaSeconds
+    );
     if (rotationDirection !== 0) {
       rotationSoundTimer -= deltaSeconds;
       if (rotationSoundTimer <= 0) {
@@ -3072,6 +3211,7 @@ function updatePeriscope(deltaSeconds) {
         rotationSoundTimer = 0.22;
       }
     } else {
+      periscope.rotationVelocity = 0;
       rotationSoundTimer = 0;
     }
   } else {
@@ -3397,6 +3537,7 @@ function updateTrainingLevel(deltaSeconds) {
 function interactWithPeriscope() {
   if (periscope.active) {
     periscope.active = false;
+    periscope.rotationVelocity = 0;
     rotationSoundTimer = 0;
     rotationKeys.clear();
     periscope.feedback = "PERISCOPE DISENGAGED";
@@ -3643,10 +3784,17 @@ function drawPlayer() {
       ? Math.abs(Math.sin(player.walkPhase * 2)) * 1.8
       : Math.sin(player.idlePhase * 2.4) * 0.8;
   const stride = player.moving && !reduceMotion ? Math.sin(player.walkPhase) * 5 : 0;
+  const armSwing = player.moving && !reduceMotion ? Math.sin(player.walkPhase) * 4.5 : 0;
+  const leftFootLift = player.moving && !reduceMotion
+    ? Math.max(0, Math.cos(player.walkPhase)) * 2.5
+    : 0;
+  const rightFootLift = player.moving && !reduceMotion
+    ? Math.max(0, -Math.cos(player.walkPhase)) * 2.5
+    : 0;
 
   context.save();
   context.translate(player.x, player.y - bob);
-  context.rotate(player.angle);
+  context.rotate(player.angle + (player.moving && !reduceMotion ? Math.sin(player.walkPhase) * 0.025 : 0));
   const blinkAlpha = player.invincibilityTimer > 0
     ? reduceMotion
       ? 0.68
@@ -3693,12 +3841,12 @@ function drawPlayer() {
   context.fillRect(-2, 3, 4, 8);
 
   // Swinging arms and legs communicate movement while preserving a readable silhouette.
-  drawLimb(-8, 1, -11 - stride * 0.45, 11, 5, "#a9c5d6");
-  drawLimb(8, 1, 11 + stride * 0.45, 11, 5, "#a9c5d6");
-  drawLimb(-5, 12, -6 - stride, 22, 6, "#819bb2");
-  drawLimb(5, 12, 6 + stride, 22, 6, "#819bb2");
-  drawLimb(-6 - stride, 22, -9 - stride, 23, 5, "#d4e4eb");
-  drawLimb(6 + stride, 22, 9 + stride, 23, 5, "#d4e4eb");
+  drawLimb(-8, 1, -11 + armSwing * 0.55, 11, 5, "#a9c5d6");
+  drawLimb(8, 1, 11 - armSwing * 0.55, 11, 5, "#a9c5d6");
+  drawLimb(-5, 12, -6 - stride * 0.8, 22 - leftFootLift, 6, "#819bb2");
+  drawLimb(5, 12, 6 + stride * 0.8, 22 - rightFootLift, 6, "#819bb2");
+  drawLimb(-6 - stride * 0.8, 22 - leftFootLift, -9 - stride, 23 - leftFootLift, 5, "#d4e4eb");
+  drawLimb(6 + stride * 0.8, 22 - rightFootLift, 9 + stride, 23 - rightFootLift, 5, "#d4e4eb");
 
   // Suit torso and its luminous outline.
   context.fillStyle = "#344c64";
@@ -3745,11 +3893,12 @@ function render(time) {
   drawLaboratory(time);
   if (activeScreen === "play") {
     drawHazards(worldTime);
-    drawSecuritySentries();
+    drawSecuritySentries(time);
     for (const receiver of activeReceivers) {
       drawTrainingReceiver(receiver, time);
     }
     drawEnergyCells(worldTime);
+    drawCollectionBursts();
   }
   drawPeriscope(time);
 
@@ -3773,6 +3922,7 @@ function gameLoop(timestamp) {
   }
   updatePlayer(deltaSeconds);
   collectEnergyCells();
+  updateCollectionBursts(deltaSeconds);
   updateDoors(deltaSeconds);
   updateThreats(deltaSeconds);
   updatePeriscope(deltaSeconds);
@@ -3867,6 +4017,7 @@ function startLevel(levelId, preserveScore = false) {
   finalReactorShutdown = false;
   trainingLevel.completed = false;
   periscope.mirrorAngle = Math.PI / 4;
+  periscope.rotationVelocity = 0;
   periscope.interactionRange = 138;
   periscope.active = false;
   periscope.nearby = false;
@@ -3875,6 +4026,7 @@ function startLevel(levelId, preserveScore = false) {
   periscope.lastHint = "";
   worldTime = 0;
   animationTime = 0;
+  collectionBursts.length = 0;
   levelObjective.textContent = levelId === 3
     ? "1/3 // Reach SECURITY A along the safe corridor."
     : levelId === 5
