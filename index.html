@@ -4,11 +4,12 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#07111b">
+    <meta name="description" content="A futuristic 2D puzzle-adventure about redirecting a filament beam through a deep-field research facility.">
     <title>G1118: FILAMENT PERISCOPE</title>
     <link rel="stylesheet" href="style.css">
     <script src="game.js" defer></script>
   </head>
-  <body>
+  <body class="is-loading">
     <main class="game-shell">
       <header class="masthead">
         <p class="facility-label">DEEP FIELD RESEARCH DIVISION <span>·</span> LAB 07</p>
@@ -25,18 +26,27 @@
             Your browser does not support HTML Canvas.
           </canvas>
 
+          <div class="loading-screen" id="loading-screen" role="status" aria-live="polite">
+            <div class="loader-mark" aria-hidden="true"><span></span></div>
+            <p class="eyebrow"><span class="eyebrow-mark"></span> DEEP FIELD RESEARCH // G-1118</p>
+            <h2>INITIALIZING <span>OPTICAL ARRAY</span></h2>
+            <p class="loading-status">Calibrating filament relay and sector systems</p>
+            <div class="loading-progress" aria-hidden="true"><span></span></div>
+          </div>
+
           <section class="screen screen-menu" id="menu-screen" aria-labelledby="menu-title">
             <div class="menu-copy">
               <p class="eyebrow"><span class="eyebrow-mark"></span> FIELD RESEARCH // 01</p>
               <h2 id="menu-title">FILAMENT<br><span>PERISCOPE</span></h2>
               <p class="menu-description">
-                Beyond the veil, something is moving.<br>
-                Tune the array. Observe the unknown.
+                A signal waits beyond the perimeter.<br>
+                Redirect the filament. Survive five sectors. Escape.
               </p>
               <div class="menu-coordinates" aria-label="Research location">
                 <span>SECTOR <b>G-1118</b></span>
                 <span>DEPTH <b>UNKNOWN</b></span>
               </div>
+              <p class="menu-mission"><span>MISSION BRIEFING</span>RESTORE THE ARRAY · REACH EXTRACTION</p>
             </div>
 
             <nav class="menu-actions" aria-label="Main menu">
@@ -61,7 +71,12 @@
                 <span>Settings</span>
                 <span class="button-arrow" aria-hidden="true">↗</span>
               </button>
-              <p class="menu-hint"><kbd>ENTER</kbd> SELECT <span>·</span> <kbd>ESC</kbd> BACK</p>
+              <button class="menu-button" id="credits-button" type="button">
+                <span class="button-icon" aria-hidden="true">✦</span>
+                <span>Credits</span>
+                <span class="button-arrow" aria-hidden="true">↗</span>
+              </button>
+              <p class="menu-hint"><kbd>ENTER</kbd> BEGIN <span>·</span> <kbd>ESC</kbd> BACK</p>
             </nav>
           </section>
 
@@ -118,27 +133,27 @@
                 <article class="instruction-card">
                   <span class="instruction-index">01 / NAVIGATION</span>
                   <h3>Move the explorer</h3>
-                  <p>Use <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrow keys to explore. While linked, left and right arrows rotate the mirror.</p>
+                  <p>Use <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or the arrow keys to move around the facility. Movement stops at walls and machinery.</p>
                 </article>
                 <article class="instruction-card">
-                  <span class="instruction-index">02 / RETURN</span>
-                  <h3>Leave the field view</h3>
-                  <p>Press <kbd>ESC</kbd> at any time to return to the laboratory menu.</p>
+                  <span class="instruction-index">02 / INTERACTION</span>
+                  <h3>Operate nearby equipment</h3>
+                  <p>Press <kbd>E</kbd> near a Filament Core to activate its beam or beside a switch to operate it. Some switches stay locked until their receiver or earlier sequence is complete.</p>
                 </article>
                 <article class="instruction-card">
                   <span class="instruction-index">03 / PERISCOPE</span>
                   <h3>Redirect the energy beam</h3>
-                  <p>Approach the Filament Core and press <kbd>E</kbd>. Hold left or right to aim the beam at Receiver R-01; keep it aligned until the receiver charges.</p>
+                  <p>Approach the Filament Core and press <kbd>E</kbd> to link the periscope. Hold <kbd>←</kbd> or <kbd>→</kbd> to rotate its mirror, then keep the beam on the target receiver until it charges. Press <kbd>E</kbd> again to disengage.</p>
                 </article>
                 <article class="instruction-card">
                   <span class="instruction-index">04 / ACCESS CONTROL</span>
                   <h3>Operate linked switches</h3>
-                  <p>Use <kbd>E</kbd> at the EAST GATE switch after charging the receiver. Then follow the glowing EXIT marker at the far-right wall.</p>
+                  <p>Charge the required receiver before using its switch with <kbd>E</kbd>. When the exit unlocks, follow its glowing marker and move into the exit to complete the sector.</p>
                 </article>
                 <article class="instruction-card">
                   <span class="instruction-index">05 / THREAT RESPONSE</span>
                   <h3>Avoid hostile systems</h3>
-                  <p>Stay clear of sentry scan cones and active laser lanes. Use cover to break line of sight; impacts drain health, and zero health ends the run.</p>
+                  <p>Stay clear of sentry scan cones and active laser lanes. Marked cover blocks sentry sight; impacts drain health, and zero health ends the run.</p>
                 </article>
                 <article class="instruction-card">
                   <span class="instruction-index">06 / SECURITY ZONE</span>
@@ -161,7 +176,38 @@
                   <p>Start with 100 HP. Collect glowing energy cells for points; charged receivers, switches and level completions award bonuses. If health reaches zero, restart the level.</p>
                 </article>
               </div>
+              <section class="controls-reference" aria-labelledby="controls-title">
+                <p class="instruction-index">FIELD INPUT // KEYBOARD</p>
+                <h3 id="controls-title">Keyboard controls</h3>
+                <dl class="controls-grid">
+                  <div><dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / <kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd></dt><dd>Move</dd></div>
+                  <div><dt><kbd>E</kbd></dt><dd>Interact with nearby equipment</dd></div>
+                  <div><dt><kbd>←</kbd> / <kbd>→</kbd></dt><dd>Rotate the linked periscope</dd></div>
+                  <div><dt><kbd>ESC</kbd></dt><dd>Pause / resume during play; return to menu from other screens</dd></div>
+                  <div><dt><kbd>ENTER</kbd></dt><dd>Begin Level 1 from the main menu</dd></div>
+                </dl>
+                <p class="controls-note">You can also use the on-screen buttons with a mouse or touch input. The Pause button is available during play.</p>
+              </section>
               <p class="manual-note"><span>!</span> Progression: complete each level to unlock the next sector. Levels 4 and 5 require ordered beam and switch sequences.</p>
+              <button class="menu-button back-button" data-back-to-menu type="button">
+                <span class="button-icon" aria-hidden="true">←</span>
+                <span>Return to menu</span>
+              </button>
+            </div>
+          </section>
+
+          <section class="screen content-screen" id="credits-screen" aria-labelledby="credits-title" hidden>
+            <div class="content-panel credits-panel">
+              <p class="eyebrow"><span class="eyebrow-mark"></span> PROJECT RECORD // G-1118</p>
+              <h2 id="credits-title">Credits</h2>
+              <p class="panel-intro">An original deep-field observation game.</p>
+              <dl class="credits-list">
+                <div><dt>Game design &amp; development</dt><dd>G1118: Filament Periscope</dd></div>
+                <div><dt>Visuals &amp; animation</dt><dd>Original Canvas-rendered game artwork</dd></div>
+                <div><dt>Music &amp; sound</dt><dd>Original sounds synthesized in-browser with the Web Audio API</dd></div>
+                <div><dt>Technology</dt><dd>HTML, CSS and JavaScript</dd></div>
+              </dl>
+              <p class="credits-note">This project does not load third-party images, fonts, music or sound files.</p>
               <button class="menu-button back-button" data-back-to-menu type="button">
                 <span class="button-icon" aria-hidden="true">←</span>
                 <span>Return to menu</span>

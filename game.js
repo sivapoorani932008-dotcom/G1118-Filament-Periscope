@@ -1,6 +1,8 @@
 // The game uses a fixed logical resolution; CSS scales the canvas to fit the display.
 const canvas = document.getElementById("game-canvas");
 const context = canvas.getContext("2d");
+const loadingScreen = document.getElementById("loading-screen");
+const applicationStartTime = performance.now();
 const WIDTH = 1280;
 const HEIGHT = 720;
 const ROOM_WALL = 34;
@@ -12,9 +14,11 @@ const playScreen = document.getElementById("play-screen");
 const pauseScreen = document.getElementById("pause-screen");
 const gameOverScreen = document.getElementById("game-over-screen");
 const levelCompleteScreen = document.getElementById("level-complete-screen");
+const creditsScreen = document.getElementById("credits-screen");
 const screens = {
   menu: menuScreen,
   instructions: instructionsScreen,
+  credits: creditsScreen,
   settings: settingsScreen,
   levels: levelSelectScreen,
   play: playScreen,
@@ -209,6 +213,7 @@ let reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches
 let animationTime = 0;
 let worldTime = 0;
 let previousFrameTime = 0;
+let previousRenderTime = 0;
 const PLAYER_RADIUS = 22;
 const PLAYER_SPEED = 230;
 const MAX_PLAYER_HEALTH = 100;
@@ -3915,18 +3920,29 @@ function gameLoop(timestamp) {
     return;
   }
   const deltaSeconds = elapsed / 1000;
-  worldTime += elapsed;
-  if (!reduceMotion) {
-    animationTime += elapsed;
+  if (activeScreen === "play") {
+    worldTime += elapsed;
+    if (!reduceMotion) {
+      animationTime += elapsed;
+    }
+    updatePlayer(deltaSeconds);
+    collectEnergyCells();
+    updateCollectionBursts(deltaSeconds);
+    updateDoors(deltaSeconds);
+    updateThreats(deltaSeconds);
+    updatePeriscope(deltaSeconds);
+    updateTrainingLevel(deltaSeconds);
+    render(animationTime);
+    previousRenderTime = timestamp;
+  } else {
+    if (!reduceMotion) {
+      animationTime += elapsed;
+    }
+    if (timestamp - previousRenderTime >= 1000 / 30) {
+      render(animationTime);
+      previousRenderTime = timestamp;
+    }
   }
-  updatePlayer(deltaSeconds);
-  collectEnergyCells();
-  updateCollectionBursts(deltaSeconds);
-  updateDoors(deltaSeconds);
-  updateThreats(deltaSeconds);
-  updatePeriscope(deltaSeconds);
-  updateTrainingLevel(deltaSeconds);
-  render(animationTime);
   window.requestAnimationFrame(gameLoop);
 }
 
@@ -4068,6 +4084,7 @@ for (const button of document.querySelectorAll("[data-level-start]")) {
   button.addEventListener("click", () => startLevel(Number(button.dataset.levelStart)));
 }
 document.getElementById("instructions-button").addEventListener("click", () => showScreen("instructions"));
+document.getElementById("credits-button").addEventListener("click", () => showScreen("credits"));
 document.getElementById("settings-button").addEventListener("click", () => showScreen("settings"));
 retryLevelButton.addEventListener("click", () => startLevel(currentLevelId));
 restartLevelButton.addEventListener("click", restartCurrentLevel);
@@ -4169,4 +4186,12 @@ window.addEventListener("blur", () => {
   pressedKeys.clear();
   rotationKeys.clear();
 });
+const minimumLoadingDuration = 900;
+window.setTimeout(() => {
+  document.body.classList.remove("is-loading");
+  loadingScreen.classList.add("is-dismissed");
+  window.setTimeout(() => {
+    loadingScreen.hidden = true;
+  }, 500);
+}, Math.max(0, minimumLoadingDuration - (performance.now() - applicationStartTime)));
 window.requestAnimationFrame(gameLoop);
