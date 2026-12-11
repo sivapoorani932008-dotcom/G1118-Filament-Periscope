@@ -217,10 +217,42 @@
               <p class="level-objective" id="level-objective" aria-live="polite">1/3 // Align the periscope beam to Receiver R-01.</p>
               <p class="receiver-sequence-status" id="receiver-sequence-status" aria-live="polite"></p>
               <p class="periscope-hint" id="periscope-hint" aria-live="polite">Approach the Filament Core and press E to interact.</p>
+              <button class="menu-button pause-button" id="pause-button" type="button" aria-label="Pause game">
+                <span class="button-icon" aria-hidden="true">Ⅱ</span>
+                <span>Pause</span>
+                <kbd>ESC</kbd>
+              </button>
               <button class="menu-button back-button" data-back-to-menu type="button">
                 <span class="button-icon" aria-hidden="true">←</span>
                 <span>Return to menu</span>
               </button>
+            </div>
+          </section>
+
+          <section class="screen content-screen pause-screen" id="pause-screen" aria-labelledby="pause-title" aria-modal="true" role="dialog" hidden>
+            <div class="content-panel pause-panel">
+              <p class="eyebrow"><span class="eyebrow-mark"></span> FIELD SYSTEMS // STANDBY</p>
+              <h2 id="pause-title">PAUSED</h2>
+              <p class="panel-intro">The field is secure. Your progress is preserved.</p>
+              <div class="pause-level-status">
+                <span>ACTIVE SECTOR</span>
+                <strong id="pause-level-label">LEVEL 01 // TRAINING LAB</strong>
+              </div>
+              <button class="menu-button primary-button" id="resume-game-button" type="button">
+                <span class="button-icon play-icon" aria-hidden="true"></span>
+                <span>Resume Game</span>
+                <span class="button-arrow" aria-hidden="true">↗</span>
+              </button>
+              <button class="menu-button" id="pause-restart-button" type="button">
+                <span class="button-icon" aria-hidden="true">↻</span>
+                <span>Restart Level</span>
+                <span class="button-arrow" aria-hidden="true">↗</span>
+              </button>
+              <button class="menu-button back-button" id="pause-menu-button" type="button">
+                <span class="button-icon" aria-hidden="true">←</span>
+                <span>Main Menu</span>
+              </button>
+              <p class="pause-hint"><kbd>ESC</kbd> RESUME FIELD OPERATION</p>
             </div>
           </section>
 

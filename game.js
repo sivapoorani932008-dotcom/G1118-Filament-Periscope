@@ -9,6 +9,7 @@ const instructionsScreen = document.getElementById("instructions-screen");
 const settingsScreen = document.getElementById("settings-screen");
 const levelSelectScreen = document.getElementById("level-select-screen");
 const playScreen = document.getElementById("play-screen");
+const pauseScreen = document.getElementById("pause-screen");
 const gameOverScreen = document.getElementById("game-over-screen");
 const levelCompleteScreen = document.getElementById("level-complete-screen");
 const screens = {
@@ -181,6 +182,7 @@ document.addEventListener("pointerdown", startAudio, { once: true });
 document.addEventListener("keydown", startAudio, { once: true });
 
 let activeScreen = "menu";
+let paused = false;
 let currentLevelId = 1;
 let playerScore = 0;
 let levelScoreBaseline = 0;
@@ -1387,6 +1389,8 @@ function completeCurrentLevel() {
 }
 
 function showScreen(name) {
+  paused = false;
+  pauseScreen.hidden = true;
   if (activeScreen === "play" && name !== "play") {
     periscope.active = false;
     periscope.feedbackTimer = 0;
@@ -1397,6 +1401,27 @@ function showScreen(name) {
   for (const [screenName, element] of Object.entries(screens)) {
     element.hidden = screenName !== name;
   }
+}
+
+function pauseGame() {
+  if (activeScreen !== "play" || paused) {
+    return;
+  }
+  paused = true;
+  pressedKeys.clear();
+  rotationKeys.clear();
+  document.getElementById("pause-level-label").textContent = playTitle.textContent.toUpperCase();
+  pauseScreen.hidden = false;
+  document.getElementById("resume-game-button").focus();
+}
+
+function resumeGame() {
+  if (!paused) {
+    return;
+  }
+  paused = false;
+  pauseScreen.hidden = true;
+  document.getElementById("pause-button").focus();
 }
 
 // Draw a top-down chamber, using a clear cross-corridor to guide exploration.
@@ -3737,6 +3762,10 @@ function render(time) {
 function gameLoop(timestamp) {
   const elapsed = previousFrameTime ? Math.min(timestamp - previousFrameTime, 50) : 0;
   previousFrameTime = timestamp;
+  if (paused) {
+    window.requestAnimationFrame(gameLoop);
+    return;
+  }
   const deltaSeconds = elapsed / 1000;
   worldTime += elapsed;
   if (!reduceMotion) {
@@ -3874,6 +3903,11 @@ function startTrainingLevel() {
   startLevel(1);
 }
 
+function restartCurrentLevel() {
+  playerScore = levelScoreBaseline;
+  startLevel(currentLevelId, true);
+}
+
 document.getElementById("play-button").addEventListener("click", startTrainingLevel);
 document.getElementById("level-select-button").addEventListener("click", () => {
   updateLevelSelectAvailability();
@@ -3885,10 +3919,11 @@ for (const button of document.querySelectorAll("[data-level-start]")) {
 document.getElementById("instructions-button").addEventListener("click", () => showScreen("instructions"));
 document.getElementById("settings-button").addEventListener("click", () => showScreen("settings"));
 retryLevelButton.addEventListener("click", () => startLevel(currentLevelId));
-restartLevelButton.addEventListener("click", () => {
-  playerScore = levelScoreBaseline;
-  startLevel(currentLevelId, true);
-});
+restartLevelButton.addEventListener("click", restartCurrentLevel);
+document.getElementById("pause-button").addEventListener("click", pauseGame);
+document.getElementById("resume-game-button").addEventListener("click", resumeGame);
+document.getElementById("pause-restart-button").addEventListener("click", restartCurrentLevel);
+document.getElementById("pause-menu-button").addEventListener("click", () => showScreen("menu"));
 continueLevelButton.addEventListener("click", () => startLevel(currentLevelId + 1, true));
 
 for (const button of document.querySelectorAll("[data-back-to-menu]")) {
@@ -3925,9 +3960,20 @@ updateScoreDisplay();
 
 // E toggles nearby interaction; arrows rotate while linked, and held movement keys remain smooth.
 document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && activeScreen !== "menu") {
-    showScreen("menu");
-    return;
+  if (event.key === "Escape") {
+    if (activeScreen === "play") {
+      event.preventDefault();
+      if (paused) {
+        resumeGame();
+      } else {
+        pauseGame();
+      }
+      return;
+    }
+    if (activeScreen !== "menu") {
+      showScreen("menu");
+      return;
+    }
   }
 
   if (activeScreen === "menu" && event.key === "Enter") {
@@ -3935,7 +3981,7 @@ document.addEventListener("keydown", (event) => {
     return;
   }
 
-  if (activeScreen !== "play") {
+  if (activeScreen !== "play" || paused) {
     return;
   }
 
