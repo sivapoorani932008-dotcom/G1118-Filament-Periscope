@@ -172,8 +172,8 @@
           <section class="screen content-screen" id="settings-screen" aria-labelledby="settings-title" hidden>
             <div class="content-panel settings-panel">
               <p class="eyebrow"><span class="eyebrow-mark"></span> SYSTEM CONFIGURATION</p>
-              <h2 id="settings-title">Display settings</h2>
-              <p class="panel-intro">Adjust the observation chamber to your preference.</p>
+              <h2 id="settings-title">Display &amp; audio</h2>
+              <p class="panel-intro">Adjust the observation chamber and audio to your preference.</p>
               <label class="setting-row">
                 <span><strong>Ambient particles</strong><small>Show drifting particles in the chamber</small></span>
                 <input id="particles-setting" type="checkbox" checked>
@@ -182,6 +182,15 @@
                 <span><strong>Reduce motion</strong><small>Pause ambient movement and glow animation</small></span>
                 <input id="motion-setting" type="checkbox">
               </label>
+              <div class="setting-row audio-toggle-row">
+                <span><strong>Game audio</strong><small>Futuristic music and synthesized sound effects</small></span>
+                <button class="sound-toggle" id="sound-toggle" type="button" aria-pressed="false">Sound on</button>
+              </div>
+              <label class="setting-row volume-setting">
+                <span><strong>Volume <output id="volume-value" for="volume-setting">35%</output></strong><small>Set music and effect volume</small></span>
+                <input id="volume-setting" type="range" min="0" max="100" step="1" value="35">
+              </label>
+              <p class="audio-status" id="audio-status" role="status">Audio starts after your first interaction.</p>
               <button class="menu-button back-button" data-back-to-menu type="button">
                 <span class="button-icon" aria-hidden="true">←</span>
                 <span>Return to menu</span>

@@ -25,6 +25,161 @@ if (!context) {
   throw new Error("Unable to initialize the game canvas.");
 }
 
+const soundToggle = document.getElementById("sound-toggle");
+const volumeSetting = document.getElementById("volume-setting");
+const volumeValue = document.getElementById("volume-value");
+const audioStatus = document.getElementById("audio-status");
+const storedVolume = localStorage.getItem("g1118.audio-volume");
+let audioVolume = storedVolume === null ? 35 : Number(storedVolume);
+if (!Number.isFinite(audioVolume)) {
+  audioVolume = 35;
+}
+audioVolume = Math.max(0, Math.min(100, audioVolume));
+let audioMuted = localStorage.getItem("g1118.audio-muted") === "true";
+let audioContext = null;
+let masterGain = null;
+let musicGain = null;
+let resumePending = false;
+
+function updateAudioControls() {
+  soundToggle.textContent = audioMuted ? "Sound off" : "Sound on";
+  soundToggle.setAttribute("aria-pressed", String(audioMuted));
+  volumeSetting.value = String(audioVolume);
+  volumeValue.value = `${audioVolume}%`;
+  volumeValue.textContent = `${audioVolume}%`;
+  if (masterGain && audioContext) {
+    masterGain.gain.setTargetAtTime(
+      audioMuted ? 0 : audioVolume / 100,
+      audioContext.currentTime,
+      0.04
+    );
+  }
+}
+
+function playTone(startFrequency, endFrequency, duration, waveform, peak, output = masterGain, delay = 0) {
+  if (!audioContext || audioContext.state !== "running" || audioMuted || !output) {
+    return;
+  }
+
+  const startTime = audioContext.currentTime + delay;
+  const oscillator = audioContext.createOscillator();
+  const envelope = audioContext.createGain();
+  oscillator.type = waveform;
+  oscillator.frequency.setValueAtTime(startFrequency, startTime);
+  oscillator.frequency.exponentialRampToValueAtTime(endFrequency, startTime + duration);
+  envelope.gain.setValueAtTime(0.0001, startTime);
+  envelope.gain.exponentialRampToValueAtTime(peak, startTime + Math.min(0.025, duration / 3));
+  envelope.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+  oscillator.connect(envelope);
+  envelope.connect(output);
+  oscillator.start(startTime);
+  oscillator.stop(startTime + duration + 0.02);
+  oscillator.addEventListener("ended", () => {
+    oscillator.disconnect();
+    envelope.disconnect();
+  }, { once: true });
+}
+
+function playSound(name) {
+  switch (name) {
+    case "footstep":
+      playTone(105, 64, 0.09, "triangle", 0.035);
+      break;
+    case "rotation":
+      playTone(560, 350, 0.075, "sine", 0.025);
+      break;
+    case "beam":
+      playTone(180, 620, 0.28, "sawtooth", 0.045);
+      playTone(880, 440, 0.22, "sine", 0.022, masterGain, 0.06);
+      break;
+    case "switch":
+      playTone(240, 480, 0.18, "square", 0.035);
+      playTone(480, 720, 0.14, "sine", 0.025, masterGain, 0.08);
+      break;
+    case "door":
+      playTone(100, 55, 0.55, "sawtooth", 0.045);
+      playTone(170, 90, 0.35, "triangle", 0.02, masterGain, 0.04);
+      break;
+    case "alert":
+      playTone(420, 780, 0.25, "square", 0.04);
+      playTone(300, 580, 0.3, "square", 0.03, masterGain, 0.17);
+      break;
+    case "complete":
+      [440, 554.37, 659.25, 880].forEach((frequency, index) => {
+        playTone(frequency, frequency * 1.01, 0.42, "sine", 0.045, masterGain, index * 0.13);
+      });
+      break;
+    case "game-over":
+      playTone(330, 180, 0.38, "triangle", 0.05);
+      playTone(180, 68, 0.62, "sawtooth", 0.04, masterGain, 0.22);
+      break;
+    default:
+      break;
+  }
+}
+
+function startBackgroundMusic() {
+  musicGain = audioContext.createGain();
+  musicGain.gain.value = 0.8;
+  musicGain.connect(masterGain);
+  for (const frequency of [55, 82.41, 110]) {
+    const oscillator = audioContext.createOscillator();
+    const level = audioContext.createGain();
+    oscillator.type = "sine";
+    oscillator.frequency.value = frequency;
+    level.gain.value = 0.12;
+    oscillator.connect(level);
+    level.connect(musicGain);
+    oscillator.start();
+  }
+
+  const notes = [220, 0, 277.18, 329.63, 0, 246.94, 196, 0, 164.81, 0, 220, 277.18];
+  let noteIndex = 0;
+  window.setInterval(() => {
+    const note = notes[noteIndex];
+    if (note) {
+      playTone(note, note * 1.005, 0.55, "triangle", 0.045, musicGain);
+    }
+    noteIndex = (noteIndex + 1) % notes.length;
+  }, 620);
+}
+
+function startAudio() {
+  if (!audioContext) {
+    const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextConstructor) {
+      audioStatus.textContent = "Web Audio is unavailable in this browser.";
+      return;
+    }
+    audioContext = new AudioContextConstructor();
+    masterGain = audioContext.createGain();
+    masterGain.connect(audioContext.destination);
+    updateAudioControls();
+    startBackgroundMusic();
+  }
+
+  if (audioContext.state === "running") {
+    audioStatus.textContent = audioMuted
+      ? "Audio is muted. Unmute to enable music and effects."
+      : "Audio online. Music and effects are generated in your browser.";
+  } else if (audioContext.state !== "closed" && !resumePending) {
+    resumePending = true;
+    audioContext.resume().then(() => {
+      resumePending = false;
+      audioStatus.textContent = audioMuted
+        ? "Audio is muted. Unmute to enable music and effects."
+        : "Audio online. Music and effects are generated in your browser.";
+    }).catch(() => {
+      resumePending = false;
+      audioStatus.textContent = "Audio could not start. Interact with the page to try again.";
+    });
+  }
+}
+
+updateAudioControls();
+document.addEventListener("pointerdown", startAudio, { once: true });
+document.addEventListener("keydown", startAudio, { once: true });
+
 let activeScreen = "menu";
 let currentLevelId = 1;
 let playerScore = 0;
@@ -222,6 +377,8 @@ const periscope = {
   enabled: true
 };
 const rotationKeys = new Set();
+let movementSoundTimer = 0;
+let rotationSoundTimer = 0;
 const periscopeHint = document.getElementById("periscope-hint");
 const playerHealthLabel = document.getElementById("player-health");
 const healthMeter = document.getElementById("health-meter");
@@ -1208,6 +1365,7 @@ function completeCurrentLevel() {
     return;
   }
   trainingLevel.completed = true;
+  playSound("complete");
   addScore(LEVEL_COMPLETION_BONUS);
   levelProgress[currentLevelId] = true;
   localStorage.setItem(`g1118.level${currentLevelId}-complete`, "true");
@@ -1605,6 +1763,7 @@ function drawTrainingReceiver(receiver, time) {
 
 function updateDoors(deltaSeconds) {
   for (const door of doors) {
+    const wasOpen = door.openAmount > 0.02;
     const target = door.targetOpen ? 1 : 0;
     const amount = door.openAmount + (target - door.openAmount) * Math.min(1, deltaSeconds * 3);
     const nextAmount = Math.abs(target - amount) < 0.003 ? target : amount;
@@ -1616,6 +1775,9 @@ function updateDoors(deltaSeconds) {
       }
     }
     door.openAmount = nextAmount;
+    if (!wasOpen && door.openAmount > 0.02) {
+      playSound("door");
+    }
   }
 }
 
@@ -1823,6 +1985,7 @@ function drawSecuritySentries() {
 
 function updateSecuritySentries(deltaSeconds) {
   for (const sentry of securitySentries) {
+    const wasDetecting = sentry.detecting;
     const target = sentry.patrolPoints[sentry.targetIndex];
     const deltaX = target.x - sentry.x;
     const deltaY = target.y - sentry.y;
@@ -1868,6 +2031,9 @@ function updateSecuritySentries(deltaSeconds) {
       return obstructionDistance < playerDistance - PLAYER_RADIUS;
     });
     sentry.detecting = !blocked;
+    if (sentry.detecting && !wasDetecting) {
+      playSound("alert");
+    }
   }
 }
 
@@ -1893,6 +2059,7 @@ function damagePlayer(amount, source) {
   player.damageMessage = `SUIT HIT // ${source} // ${Math.round(player.health)} HP REMAINING`;
 
   if (player.health === 0) {
+    playSound("game-over");
     gameOverDescription.textContent =
       `${levelDefinitions[currentLevelId].title} // Suit integrity depleted. Restart this level to try again.`;
     showScreen("gameOver");
@@ -2873,6 +3040,17 @@ function updatePeriscope(deltaSeconds) {
     const rotationDirection =
       Number(rotationKeys.has("ArrowRight")) - Number(rotationKeys.has("ArrowLeft"));
     periscope.mirrorAngle = normalizeAngle(periscope.mirrorAngle + rotationDirection * 1.8 * deltaSeconds);
+    if (rotationDirection !== 0) {
+      rotationSoundTimer -= deltaSeconds;
+      if (rotationSoundTimer <= 0) {
+        playSound("rotation");
+        rotationSoundTimer = 0.22;
+      }
+    } else {
+      rotationSoundTimer = 0;
+    }
+  } else {
+    rotationSoundTimer = 0;
   }
 
   if (periscope.feedbackTimer > 0) {
@@ -3194,10 +3372,12 @@ function updateTrainingLevel(deltaSeconds) {
 function interactWithPeriscope() {
   if (periscope.active) {
     periscope.active = false;
+    rotationSoundTimer = 0;
     rotationKeys.clear();
     periscope.feedback = "PERISCOPE DISENGAGED";
   } else if (periscope.nearby) {
     periscope.active = true;
+    playSound("beam");
     periscope.feedback = "PERISCOPE LINK ESTABLISHED";
   } else {
     periscope.feedback = "OUT OF RANGE // APPROACH A SWITCH OR THE CORE";
@@ -3234,6 +3414,7 @@ function interactWithSwitch(energySwitch) {
     }
 
     energySwitch.active = true;
+    playSound("switch");
     awardPuzzleBonus(energySwitch.id);
     const door = getDoorForSwitch(energySwitch);
     if (!door) {
@@ -3272,6 +3453,7 @@ function interactWithSwitch(energySwitch) {
       }
 
       energySwitch.active = true;
+      playSound("switch");
       awardPuzzleBonus(energySwitch.id);
       const door = getDoorForSwitch(energySwitch);
       if (!door) {
@@ -3313,6 +3495,7 @@ function interactWithSwitch(energySwitch) {
 
   const door = getDoorForSwitch(energySwitch);
   energySwitch.active = !energySwitch.active;
+  playSound("switch");
   if (energySwitch.active) {
     awardPuzzleBonus(energySwitch.id);
   }
@@ -3360,6 +3543,7 @@ function isPositionAvailable(x, y) {
 function updatePlayer(deltaSeconds) {
   if (activeScreen !== "play") {
     player.moving = false;
+    movementSoundTimer = 0;
     return;
   }
 
@@ -3372,6 +3556,7 @@ function updatePlayer(deltaSeconds) {
 
   if (magnitude === 0) {
     player.moving = false;
+    movementSoundTimer = 0;
     if (!reduceMotion) {
       player.idlePhase += deltaSeconds;
     }
@@ -3398,6 +3583,15 @@ function updatePlayer(deltaSeconds) {
   }
 
   player.moving = player.x !== startX || player.y !== startY;
+  if (player.moving) {
+    movementSoundTimer -= deltaSeconds;
+    if (movementSoundTimer <= 0) {
+      playSound("footstep");
+      movementSoundTimer = 0.34;
+    }
+  } else {
+    movementSoundTimer = 0;
+  }
   if (!reduceMotion) {
     if (player.moving) {
       player.walkPhase += deltaSeconds * 11;
@@ -3600,6 +3794,8 @@ function startLevel(levelId, preserveScore = false) {
   player.walkPhase = 0;
   player.idlePhase = 0;
   player.moving = false;
+  movementSoundTimer = 0;
+  rotationSoundTimer = 0;
   player.health = MAX_PLAYER_HEALTH;
   player.invincibilityTimer = 0;
   player.damageAnimationTimer = 0;
@@ -3701,6 +3897,20 @@ for (const button of document.querySelectorAll("[data-back-to-menu]")) {
 
 document.getElementById("particles-setting").addEventListener("change", (event) => {
   particlesEnabled = event.currentTarget.checked;
+});
+
+soundToggle.addEventListener("click", () => {
+  audioMuted = !audioMuted;
+  localStorage.setItem("g1118.audio-muted", String(audioMuted));
+  updateAudioControls();
+  startAudio();
+});
+
+volumeSetting.addEventListener("input", (event) => {
+  audioVolume = Number(event.currentTarget.value);
+  localStorage.setItem("g1118.audio-volume", String(audioVolume));
+  updateAudioControls();
+  startAudio();
 });
 
 const motionSetting = document.getElementById("motion-setting");

@@ -654,12 +654,67 @@ kbd {
   font-size: 11px;
 }
 
-.setting-row input {
+.setting-row input[type="checkbox"] {
   width: 38px;
   height: 20px;
   flex: 0 0 auto;
   accent-color: #69e5dc;
   cursor: pointer;
+}
+
+.audio-toggle-row {
+  cursor: default;
+}
+
+.sound-toggle {
+  min-width: 90px;
+  min-height: 36px;
+  border: 1px solid rgba(105, 229, 220, 0.38);
+  border-radius: 4px;
+  background: rgba(57, 143, 148, 0.12);
+  color: #a4fff2;
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.sound-toggle[aria-pressed="true"] {
+  border-color: rgba(255, 142, 160, 0.42);
+  background: rgba(190, 69, 92, 0.12);
+  color: #ffb4c1;
+}
+
+.sound-toggle:focus-visible,
+.volume-setting input:focus-visible {
+  outline: 2px solid #8df9eb;
+  outline-offset: 3px;
+}
+
+.volume-setting strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.volume-setting output {
+  color: #8df9eb;
+  font-variant-numeric: tabular-nums;
+}
+
+.volume-setting input[type="range"] {
+  width: min(42%, 190px);
+  height: 22px;
+  flex: 0 0 auto;
+  accent-color: #69e5dc;
+  cursor: pointer;
+}
+
+.audio-status {
+  margin: 0;
+  padding: 10px 0;
+  color: #8299ac;
+  font-size: 10px;
+  line-height: 1.5;
 }
 
 .settings-panel .back-button {
