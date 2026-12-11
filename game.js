@@ -3211,7 +3211,6 @@ function updatePeriscope(deltaSeconds) {
         rotationSoundTimer = 0.22;
       }
     } else {
-      periscope.rotationVelocity = 0;
       rotationSoundTimer = 0;
     }
   } else {
