@@ -283,6 +283,12 @@ function showScreen(name) {
     periscope.active = false;
     periscope.feedbackTimer = 0;
   }
+  if (name !== "play") {
+    document.body.classList.remove("security-level", "reactor-level", "final-escape-level");
+  }
+  if (name !== "completed") {
+    document.body.classList.remove("mission-victory");
+  }
   activeScreen = name;
   pressedKeys.clear();
   rotationKeys.clear();
@@ -2067,6 +2073,12 @@ function setPeriscopeHint(message) {
   }
 }
 
+function setContextualHint(message) {
+  if (periscope.feedbackTimer <= 0) {
+    setPeriscopeHint(message);
+  }
+}
+
 function updatePeriscope(deltaSeconds) {
   if (!periscope.enabled) {
     periscope.nearby = false;
@@ -2235,7 +2247,7 @@ function updateTrainingLevel(deltaSeconds) {
       receiverSequenceStatus.textContent = "ARRAY LOCKED // SECURITY OVERRIDE";
       objective = "1/8 // SECURITY OVERRIDE.";
       const nearbySwitch = getNearbySwitch();
-      setPeriscopeHint(
+      setContextualHint(
         nearbySwitch && nearbySwitch.id === "security-override"
           ? "In range — press E to release the security bulkhead."
           : "Reach SECURITY OVERRIDE. Stay behind marked cover when sentries scan."
@@ -2255,6 +2267,7 @@ function updateTrainingLevel(deltaSeconds) {
           resetFinalSwitchSequence();
           periscope.feedback = "SWITCH WINDOW EXPIRED // ROUTES HELD // RESTART AT ARRAY BRIDGE";
           periscope.feedbackTimer = 2.5;
+          setPeriscopeHint(periscope.feedback);
         }
       }
 
@@ -2262,7 +2275,7 @@ function updateTrainingLevel(deltaSeconds) {
       if (finalReceiverIndex < activeReceivers.length) {
         const targetReceiver = activeReceivers[finalReceiverIndex];
         objective = `${finalReceiverIndex + 2}/8 // ALIGN THE BEAM TO ${targetReceiver.label}.`;
-        setPeriscopeHint(
+        setContextualHint(
           periscope.active
             ? `Relay sequence — aim at ${targetReceiver.label} and hold until synchronized.`
             : "Security override accepted — reach the central relay and engage the periscope."
@@ -2275,11 +2288,11 @@ function updateTrainingLevel(deltaSeconds) {
         objective = `${4 + finalSwitchIndex}/8 // ACTIVATE ${nextSwitch.label} IN ORDER${timerText}.`;
         const nearbySwitch = getNearbySwitch();
         if (nearbySwitch === nextSwitch) {
-          setPeriscopeHint(`In range — press E to activate ${nextSwitch.label}.`);
+          setContextualHint(`In range — press E to activate ${nextSwitch.label}.`);
         } else if (nearbySwitch) {
-          setPeriscopeHint(`Sequence active — proceed to ${nextSwitch.label}.`);
+          setContextualHint(`Sequence active — proceed to ${nextSwitch.label}.`);
         } else {
-          setPeriscopeHint(
+          setContextualHint(
             finalSwitchIndex > 1
               ? `Reach ${nextSwitch.label} before the ${Math.ceil(finalSequenceTimer)} second window closes.`
               : `Relay grid synchronized — continue to ${nextSwitch.label}.`
@@ -2287,7 +2300,7 @@ function updateTrainingLevel(deltaSeconds) {
         }
       } else {
         objective = "8/8 // FINAL REACTOR SHUT DOWN. REACH THE ESCAPE AIRLOCK.";
-        setPeriscopeHint("Reactor flux is stable — evade the remaining sentries and reach the final airlock.");
+        setContextualHint("Reactor flux is stable — evade the remaining sentries and reach the final airlock.");
       }
     }
   } else if (currentLevelId === 4) {
@@ -2299,6 +2312,7 @@ function updateTrainingLevel(deltaSeconds) {
           resetReactorSwitchSequence();
           periscope.feedback = "SWITCH WINDOW EXPIRED // SEQUENCE RESET TO COOLANT PURGE";
           periscope.feedbackTimer = 2.5;
+          setPeriscopeHint(periscope.feedback);
         }
       }
 
@@ -2317,24 +2331,24 @@ function updateTrainingLevel(deltaSeconds) {
       const nearbySwitch = getNearbySwitch();
       const expectedSwitch = energySwitches[reactorSwitchIndex];
       if (nearbySwitch && nearbySwitch === expectedSwitch) {
-        setPeriscopeHint(
+        setContextualHint(
           `In range — press E to activate ${expectedSwitch.label}.`
         );
       } else if (nearbySwitch && expectedSwitch) {
-        setPeriscopeHint(`Sequence active — proceed to ${expectedSwitch.label}.`);
+        setContextualHint(`Sequence active — proceed to ${expectedSwitch.label}.`);
       } else if (reactorSwitchIndex < energySwitches.length) {
-        setPeriscopeHint(
+        setContextualHint(
           reactorSwitchIndex > 0
             ? `Reach ${energySwitches[reactorSwitchIndex].label} before the ${Math.ceil(reactorSequenceTimer)} second window closes.`
             : `Switch sequence: ${energySwitches.map((item) => item.label).join(" → ")}.`
         );
       } else {
-        setPeriscopeHint("Reactor shutdown confirmed — reach the exit at the east wall.");
+        setContextualHint("Reactor shutdown confirmed — reach the exit at the east wall.");
       }
     } else {
       const targetReceiver = activeReceivers[reactorReceiverIndex];
       objective = `${reactorReceiverIndex + 1}/7 // ALIGN THE BEAM TO ${targetReceiver.label}.`;
-      setPeriscopeHint(
+      setContextualHint(
         periscope.active
           ? `Rotate the linked mirror to receiver ${targetReceiver.label}. Hold the beam until charged.`
           : "Approach the reactor core and press E to link the rotating periscope."
@@ -2398,17 +2412,17 @@ function updateTrainingLevel(deltaSeconds) {
     const nearbySwitch = getNearbySwitch();
     const scanned = securitySentries.some((sentry) => sentry.detecting);
     if (nearbySwitch) {
-      setPeriscopeHint(
+      setContextualHint(
         scanned
           ? "SCANNED — break line of sight behind marked cover."
           : `In range — press E to activate ${nearbySwitch.label}.`
       );
     } else if (scanned) {
-      setPeriscopeHint("SECURITY SCAN — use marked cover or the safe corridors.");
+      setContextualHint("SECURITY SCAN — use marked cover or the safe corridors.");
     } else if (trainingExitDoor.targetOpen) {
-      setPeriscopeHint("Both security gates are open — reach the exit at the east wall.");
+      setContextualHint("Both security gates are open — reach the exit at the east wall.");
     } else {
-      setPeriscopeHint("Stay out of the scan cones; marked cover blocks sentry sight.");
+      setContextualHint("Stay out of the scan cones; marked cover blocks sentry sight.");
     }
   }
 
@@ -2431,7 +2445,9 @@ function interactWithPeriscope() {
     playSound("beam");
     periscope.feedback = "PERISCOPE LINK ESTABLISHED";
   } else {
-    periscope.feedback = "OUT OF RANGE // APPROACH A SWITCH OR THE CORE";
+    periscope.feedback = periscope.enabled
+      ? "OUT OF RANGE // APPROACH A SWITCH OR THE CORE"
+      : "OUT OF RANGE // APPROACH A SWITCH";
   }
   periscope.feedbackTimer = 2;
   setPeriscopeHint(periscope.feedback);
@@ -2967,7 +2983,7 @@ for (const button of document.querySelectorAll("[data-level-start]")) {
 document.getElementById("instructions-button").addEventListener("click", () => showScreen("instructions"));
 document.getElementById("credits-button").addEventListener("click", () => showScreen("credits"));
 document.getElementById("settings-button").addEventListener("click", () => showScreen("settings"));
-retryLevelButton.addEventListener("click", () => startLevel(currentLevelId));
+retryLevelButton.addEventListener("click", restartCurrentLevel);
 restartLevelButton.addEventListener("click", restartCurrentLevel);
 document.getElementById("pause-button").addEventListener("click", pauseGame);
 document.getElementById("resume-game-button").addEventListener("click", resumeGame);
@@ -3016,6 +3032,11 @@ document.addEventListener("keydown", (event) => {
   }
 
   if (activeScreen === "menu" && event.key === "Enter") {
+    const focusedButton = event.target instanceof HTMLElement ? event.target.closest("button") : null;
+    if (focusedButton && focusedButton.id !== "play-button") {
+      return;
+    }
+    event.preventDefault();
     startTrainingLevel();
     return;
   }
