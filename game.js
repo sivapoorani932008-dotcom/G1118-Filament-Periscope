@@ -34,13 +34,8 @@ const soundToggle = document.getElementById("sound-toggle");
 const volumeSetting = document.getElementById("volume-setting");
 const volumeValue = document.getElementById("volume-value");
 const audioStatus = document.getElementById("audio-status");
-const storedVolume = localStorage.getItem("g1118.audio-volume");
-let audioVolume = storedVolume === null ? 35 : Number(storedVolume);
-if (!Number.isFinite(audioVolume)) {
-  audioVolume = 35;
-}
-audioVolume = Math.max(0, Math.min(100, audioVolume));
-let audioMuted = localStorage.getItem("g1118.audio-muted") === "true";
+let audioVolume = GameStorage.getNumber("g1118.audio-volume", 35, 0, 100);
+let audioMuted = GameStorage.getBoolean("g1118.audio-muted", false);
 let audioContext = null;
 let masterGain = null;
 let musicGain = null;
@@ -192,11 +187,11 @@ let playerScore = 0;
 let levelScoreBaseline = 0;
 const puzzleBonusesEarned = new Set();
 const levelProgress = {
-  1: localStorage.getItem("g1118.level1-complete") === "true",
-  2: localStorage.getItem("g1118.level2-complete") === "true",
-  3: localStorage.getItem("g1118.level3-complete") === "true",
-  4: localStorage.getItem("g1118.level4-complete") === "true",
-  5: localStorage.getItem("g1118.level5-complete") === "true"
+  1: GameStorage.getBoolean("g1118.level1-complete", false),
+  2: GameStorage.getBoolean("g1118.level2-complete", false),
+  3: GameStorage.getBoolean("g1118.level3-complete", false),
+  4: GameStorage.getBoolean("g1118.level4-complete", false),
+  5: GameStorage.getBoolean("g1118.level5-complete", false)
 };
 let reactorReceiverIndex = 0;
 let reactorSwitchIndex = 0;
@@ -208,8 +203,11 @@ let finalSwitchIndex = 0;
 let finalSequenceTimer = 0;
 let finalReactorShutdown = false;
 const FINAL_SWITCH_WINDOW = 14;
-let particlesEnabled = true;
-let reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+let particlesEnabled = GameStorage.getBoolean("g1118.particles-enabled", true);
+let reduceMotion = GameStorage.getBoolean(
+  "g1118.reduce-motion",
+  window.matchMedia("(prefers-reduced-motion: reduce)").matches
+);
 let animationTime = 0;
 let worldTime = 0;
 let previousFrameTime = 0;
@@ -1377,7 +1375,7 @@ function completeCurrentLevel() {
   playSound("complete");
   addScore(LEVEL_COMPLETION_BONUS);
   levelProgress[currentLevelId] = true;
-  localStorage.setItem(`g1118.level${currentLevelId}-complete`, "true");
+  GameStorage.setItem(`g1118.level${currentLevelId}-complete`, "true");
   updateLevelSelectAvailability();
 
   const definition = levelDefinitions[currentLevelId];
@@ -4098,20 +4096,23 @@ for (const button of document.querySelectorAll("[data-back-to-menu]")) {
   button.addEventListener("click", () => showScreen("menu"));
 }
 
-document.getElementById("particles-setting").addEventListener("change", (event) => {
+const particlesSetting = document.getElementById("particles-setting");
+particlesSetting.checked = particlesEnabled;
+particlesSetting.addEventListener("change", (event) => {
   particlesEnabled = event.currentTarget.checked;
+  GameStorage.setItem("g1118.particles-enabled", particlesEnabled);
 });
 
 soundToggle.addEventListener("click", () => {
   audioMuted = !audioMuted;
-  localStorage.setItem("g1118.audio-muted", String(audioMuted));
+  GameStorage.setItem("g1118.audio-muted", audioMuted);
   updateAudioControls();
   startAudio();
 });
 
 volumeSetting.addEventListener("input", (event) => {
   audioVolume = Number(event.currentTarget.value);
-  localStorage.setItem("g1118.audio-volume", String(audioVolume));
+  GameStorage.setItem("g1118.audio-volume", audioVolume);
   updateAudioControls();
   startAudio();
 });
@@ -4120,6 +4121,7 @@ const motionSetting = document.getElementById("motion-setting");
 motionSetting.checked = reduceMotion;
 motionSetting.addEventListener("change", (event) => {
   reduceMotion = event.currentTarget.checked;
+  GameStorage.setItem("g1118.reduce-motion", reduceMotion);
   document.body.classList.toggle("reduce-motion", reduceMotion);
 });
 
