@@ -41,11 +41,15 @@
       getBeamEndpoint
     } = deps;
 
-    function drawFloorAndCorridors(state) {
+    let cachedLevelId = null;
+    let staticLayerCanvas = null;
+    let staticLayerContext = null;
+
+    function drawFloorAndCorridors(targetContext, state) {
       const securityZone = state.currentLevelId === 3;
       const reactorZone = state.currentLevelId === 4;
       const finalEscapeZone = state.currentLevelId === 5;
-      const floor = context.createLinearGradient(0, ROOM_WALL, 0, HEIGHT - ROOM_WALL);
+      const floor = targetContext.createLinearGradient(0, ROOM_WALL, 0, HEIGHT - ROOM_WALL);
       floor.addColorStop(
         0,
         finalEscapeZone ? "#171629" : reactorZone ? "#1a1212" : securityZone ? "#0a171c" : "#101d30"
@@ -58,83 +62,83 @@
         1,
         finalEscapeZone ? "#1b1322" : reactorZone ? "#1b1110" : securityZone ? "#0d151b" : "#11162a"
       );
-      context.fillStyle = floor;
-      context.fillRect(ROOM_WALL, ROOM_WALL, WIDTH - ROOM_WALL * 2, HEIGHT - ROOM_WALL * 2);
+      targetContext.fillStyle = floor;
+      targetContext.fillRect(ROOM_WALL, ROOM_WALL, WIDTH - ROOM_WALL * 2, HEIGHT - ROOM_WALL * 2);
 
-      context.save();
-      context.beginPath();
-      context.rect(ROOM_WALL, ROOM_WALL, WIDTH - ROOM_WALL * 2, HEIGHT - ROOM_WALL * 2);
-      context.clip();
+      targetContext.save();
+      targetContext.beginPath();
+      targetContext.rect(ROOM_WALL, ROOM_WALL, WIDTH - ROOM_WALL * 2, HEIGHT - ROOM_WALL * 2);
+      targetContext.clip();
 
-      const verticalCorridor = context.createLinearGradient(384, 0, 896, 0);
+      const verticalCorridor = targetContext.createLinearGradient(384, 0, 896, 0);
       verticalCorridor.addColorStop(0, "rgba(38, 101, 135, 0.015)");
       verticalCorridor.addColorStop(0.18, "rgba(48, 132, 164, 0.08)");
       verticalCorridor.addColorStop(0.5, "rgba(40, 102, 143, 0.11)");
       verticalCorridor.addColorStop(0.82, "rgba(48, 132, 164, 0.08)");
       verticalCorridor.addColorStop(1, "rgba(38, 101, 135, 0.015)");
-      context.fillStyle = verticalCorridor;
-      context.fillRect(384, ROOM_WALL, 512, HEIGHT - ROOM_WALL * 2);
-      context.fillStyle = finalEscapeZone
+      targetContext.fillStyle = verticalCorridor;
+      targetContext.fillRect(384, ROOM_WALL, 512, HEIGHT - ROOM_WALL * 2);
+      targetContext.fillStyle = finalEscapeZone
         ? "rgba(135, 80, 155, 0.065)"
         : reactorZone
           ? "rgba(194, 87, 47, 0.055)"
           : securityZone
             ? "rgba(58, 119, 90, 0.045)"
             : "rgba(74, 124, 166, 0.055)";
-      context.fillRect(ROOM_WALL, 290, WIDTH - ROOM_WALL * 2, 150);
+      targetContext.fillRect(ROOM_WALL, 290, WIDTH - ROOM_WALL * 2, 150);
 
       // Floor tiles and lane markings give the player clear spatial reference.
-      context.strokeStyle = finalEscapeZone
+      targetContext.strokeStyle = finalEscapeZone
         ? "rgba(158, 133, 209, 0.065)"
         : reactorZone
           ? "rgba(219, 133, 84, 0.055)"
           : securityZone
             ? "rgba(97, 158, 133, 0.055)"
             : "rgba(115, 163, 193, 0.075)";
-      context.lineWidth = 1;
+      targetContext.lineWidth = 1;
       for (let x = 80; x < WIDTH; x += 80) {
-        context.beginPath();
-        context.moveTo(x, ROOM_WALL);
-        context.lineTo(x, HEIGHT - ROOM_WALL);
-        context.stroke();
+        targetContext.beginPath();
+        targetContext.moveTo(x, ROOM_WALL);
+        targetContext.lineTo(x, HEIGHT - ROOM_WALL);
+        targetContext.stroke();
       }
       for (let y = 80; y < HEIGHT; y += 64) {
-        context.beginPath();
-        context.moveTo(ROOM_WALL, y);
-        context.lineTo(WIDTH - ROOM_WALL, y);
-        context.stroke();
+        targetContext.beginPath();
+        targetContext.moveTo(ROOM_WALL, y);
+        targetContext.lineTo(WIDTH - ROOM_WALL, y);
+        targetContext.stroke();
       }
 
-      context.setLineDash([9, 12]);
-      context.strokeStyle = finalEscapeZone
+      targetContext.setLineDash([9, 12]);
+      targetContext.strokeStyle = finalEscapeZone
         ? "rgba(212, 128, 232, 0.15)"
         : reactorZone
           ? "rgba(255, 171, 105, 0.13)"
           : securityZone
             ? "rgba(109, 217, 171, 0.11)"
             : "rgba(107, 195, 217, 0.16)";
-      context.beginPath();
-      context.moveTo(414, ROOM_WALL + 8);
-      context.lineTo(414, HEIGHT - ROOM_WALL - 8);
-      context.moveTo(866, ROOM_WALL + 8);
-      context.lineTo(866, HEIGHT - ROOM_WALL - 8);
-      context.moveTo(ROOM_WALL + 8, 282);
-      context.lineTo(WIDTH - ROOM_WALL - 8, 282);
-      context.moveTo(ROOM_WALL + 8, 438);
-      context.lineTo(WIDTH - ROOM_WALL - 8, 438);
-      context.stroke();
-      context.setLineDash([]);
+      targetContext.beginPath();
+      targetContext.moveTo(414, ROOM_WALL + 8);
+      targetContext.lineTo(414, HEIGHT - ROOM_WALL - 8);
+      targetContext.moveTo(866, ROOM_WALL + 8);
+      targetContext.lineTo(866, HEIGHT - ROOM_WALL - 8);
+      targetContext.moveTo(ROOM_WALL + 8, 282);
+      targetContext.lineTo(WIDTH - ROOM_WALL - 8, 282);
+      targetContext.moveTo(ROOM_WALL + 8, 438);
+      targetContext.lineTo(WIDTH - ROOM_WALL - 8, 438);
+      targetContext.stroke();
+      targetContext.setLineDash([]);
 
-      context.fillStyle = finalEscapeZone
+      targetContext.fillStyle = finalEscapeZone
         ? "rgba(202, 174, 241, 0.55)"
         : reactorZone
           ? "rgba(255, 177, 115, 0.4)"
           : securityZone
             ? "rgba(111, 190, 151, 0.36)"
             : "rgba(150, 203, 222, 0.3)";
-      context.font = "9px Consolas, monospace";
-      context.textAlign = "left";
-      context.fillText(
+      targetContext.font = "9px Consolas, monospace";
+      targetContext.textAlign = "left";
+      targetContext.fillText(
         finalEscapeZone
           ? "FINAL ESCAPE ROUTE // F-05"
           : reactorZone
@@ -145,153 +149,219 @@
         432,
         64
       );
-      context.fillText(
+      targetContext.fillText(
         finalEscapeZone ? "SECURITY HUB" : reactorZone ? "COOLANT WING" : securityZone ? "PATROL WING" : "WEST LAB",
         72,
         320
       );
-      context.fillText(
+      targetContext.fillText(
         finalEscapeZone ? "AIRLOCK WING" : reactorZone ? "CONTAINMENT WING" : securityZone ? "SENTRY WING" : "EAST LAB",
         1090,
         320
       );
-      context.restore();
+      targetContext.restore();
     }
 
-    function drawSecurityFloorGuides() {
-      context.save();
-      context.fillStyle = "rgba(2, 8, 11, 0.24)";
-      context.fillRect(ROOM_WALL, ROOM_WALL, WIDTH - ROOM_WALL * 2, HEIGHT - ROOM_WALL * 2);
+    function drawSecurityFloorGuides(targetContext) {
+      targetContext.save();
+      targetContext.fillStyle = "rgba(2, 8, 11, 0.24)";
+      targetContext.fillRect(ROOM_WALL, ROOM_WALL, WIDTH - ROOM_WALL * 2, HEIGHT - ROOM_WALL * 2);
 
       for (const [y, height] of [[82, 58], [580, 76]]) {
-        const corridor = context.createLinearGradient(0, y, 0, y + height);
+        const corridor = targetContext.createLinearGradient(0, y, 0, y + height);
         corridor.addColorStop(0, "rgba(73, 230, 163, 0.015)");
         corridor.addColorStop(0.5, "rgba(73, 230, 163, 0.095)");
         corridor.addColorStop(1, "rgba(73, 230, 163, 0.015)");
-        context.fillStyle = corridor;
-        context.fillRect(ROOM_WALL, y, WIDTH - ROOM_WALL * 2, height);
-        context.strokeStyle = "rgba(94, 243, 174, 0.22)";
-        context.setLineDash([12, 14]);
-        context.strokeRect(ROOM_WALL + 12, y + 8, WIDTH - ROOM_WALL * 2 - 24, height - 16);
+        targetContext.fillStyle = corridor;
+        targetContext.fillRect(ROOM_WALL, y, WIDTH - ROOM_WALL * 2, height);
+        targetContext.strokeStyle = "rgba(94, 243, 174, 0.22)";
+        targetContext.setLineDash([12, 14]);
+        targetContext.strokeRect(ROOM_WALL + 12, y + 8, WIDTH - ROOM_WALL * 2 - 24, height - 16);
       }
-      context.setLineDash([]);
-      context.fillStyle = "rgba(112, 244, 179, 0.58)";
-      context.font = "9px Consolas, monospace";
-      context.textAlign = "left";
-      context.fillText("SAFE ROUTE // SHADOW CORRIDOR", 62, 626);
-      context.textAlign = "right";
-      context.fillText("SAFE ROUTE // SERVICE WALK", WIDTH - 62, 116);
-      context.restore();
+      targetContext.setLineDash([]);
+      targetContext.fillStyle = "rgba(112, 244, 179, 0.58)";
+      targetContext.font = "9px Consolas, monospace";
+      targetContext.textAlign = "left";
+      targetContext.fillText("SAFE ROUTE // SHADOW CORRIDOR", 62, 626);
+      targetContext.textAlign = "right";
+      targetContext.fillText("SAFE ROUTE // SERVICE WALK", WIDTH - 62, 116);
+      targetContext.restore();
     }
 
-    function drawReactorFloorGuides() {
-      context.save();
-      context.fillStyle = "rgba(6, 6, 8, 0.18)";
-      context.fillRect(ROOM_WALL, ROOM_WALL, WIDTH - ROOM_WALL * 2, HEIGHT - ROOM_WALL * 2);
-      context.strokeStyle = "rgba(255, 133, 73, 0.18)";
-      context.lineWidth = 2;
+    function drawReactorFloorGuides(targetContext) {
+      targetContext.save();
+      targetContext.fillStyle = "rgba(6, 6, 8, 0.18)";
+      targetContext.fillRect(ROOM_WALL, ROOM_WALL, WIDTH - ROOM_WALL * 2, HEIGHT - ROOM_WALL * 2);
+      targetContext.strokeStyle = "rgba(255, 133, 73, 0.18)";
+      targetContext.lineWidth = 2;
       for (const radius of [108, 146, 190]) {
-        context.beginPath();
-        context.arc(640, 314, radius, 0, Math.PI * 2);
-        context.stroke();
+        targetContext.beginPath();
+        targetContext.arc(640, 314, radius, 0, Math.PI * 2);
+        targetContext.stroke();
       }
-      context.strokeStyle = "rgba(255, 189, 121, 0.24)";
-      context.setLineDash([14, 12]);
-      context.strokeRect(54, 574, WIDTH - 108, 78);
-      context.setLineDash([]);
-      context.fillStyle = "rgba(255, 188, 130, 0.62)";
-      context.font = "9px Consolas, monospace";
-      context.textAlign = "left";
-      context.fillText("HOT ZONE // KEEP CLEAR OF GLASS ANODES", 66, 600);
-      context.fillStyle = "rgba(173, 220, 226, 0.46)";
-      context.textAlign = "right";
-      context.fillText("SERVICE CATWALK // SWITCH ROUTE", WIDTH - 66, 638);
-      context.restore();
+      targetContext.strokeStyle = "rgba(255, 189, 121, 0.24)";
+      targetContext.setLineDash([14, 12]);
+      targetContext.strokeRect(54, 574, WIDTH - 108, 78);
+      targetContext.setLineDash([]);
+      targetContext.fillStyle = "rgba(255, 188, 130, 0.62)";
+      targetContext.font = "9px Consolas, monospace";
+      targetContext.textAlign = "left";
+      targetContext.fillText("HOT ZONE // KEEP CLEAR OF GLASS ANODES", 66, 600);
+      targetContext.fillStyle = "rgba(173, 220, 226, 0.46)";
+      targetContext.textAlign = "right";
+      targetContext.fillText("SERVICE CATWALK // SWITCH ROUTE", WIDTH - 66, 638);
+      targetContext.restore();
     }
 
-    function drawFinalEscapeFloorGuides() {
-      context.save();
-      context.fillStyle = "rgba(5, 6, 15, 0.22)";
-      context.fillRect(ROOM_WALL, ROOM_WALL, WIDTH - ROOM_WALL * 2, HEIGHT - ROOM_WALL * 2);
-      context.strokeStyle = "rgba(197, 126, 238, 0.14)";
-      context.lineWidth = 2;
+    function drawFinalEscapeFloorGuides(targetContext) {
+      targetContext.save();
+      targetContext.fillStyle = "rgba(5, 6, 15, 0.22)";
+      targetContext.fillRect(ROOM_WALL, ROOM_WALL, WIDTH - ROOM_WALL * 2, HEIGHT - ROOM_WALL * 2);
+      targetContext.strokeStyle = "rgba(197, 126, 238, 0.14)";
+      targetContext.lineWidth = 2;
       for (const radius of [92, 130, 174]) {
-        context.beginPath();
-        context.arc(640, 314, radius, 0, Math.PI * 2);
-        context.stroke();
+        targetContext.beginPath();
+        targetContext.arc(640, 314, radius, 0, Math.PI * 2);
+        targetContext.stroke();
       }
-      context.setLineDash([12, 12]);
-      context.strokeStyle = "rgba(111, 226, 238, 0.24)";
+      targetContext.setLineDash([12, 12]);
+      targetContext.strokeStyle = "rgba(111, 226, 238, 0.24)";
       for (const x of [400, 850, 1060]) {
-        context.beginPath();
-        context.moveTo(x, ROOM_WALL + 12);
-        context.lineTo(x, HEIGHT - ROOM_WALL - 12);
-        context.stroke();
+        targetContext.beginPath();
+        targetContext.moveTo(x, ROOM_WALL + 12);
+        targetContext.lineTo(x, HEIGHT - ROOM_WALL - 12);
+        targetContext.stroke();
       }
-      context.setLineDash([]);
-      context.fillStyle = "rgba(163, 222, 239, 0.62)";
-      context.font = "9px Consolas, monospace";
-      context.textAlign = "left";
-      context.fillText("FINAL RELAY ARRAY // F-05", 438, 64);
-      context.fillStyle = "rgba(255, 178, 127, 0.62)";
-      context.fillText("SECURITY HUB", 66, 320);
-      context.textAlign = "right";
-      context.fillText("ESCAPE AIRLOCK", WIDTH - 66, 320);
-      context.restore();
+      targetContext.setLineDash([]);
+      targetContext.fillStyle = "rgba(163, 222, 239, 0.62)";
+      targetContext.font = "9px Consolas, monospace";
+      targetContext.textAlign = "left";
+      targetContext.fillText("FINAL RELAY ARRAY // F-05", 438, 64);
+      targetContext.fillStyle = "rgba(255, 178, 127, 0.62)";
+      targetContext.fillText("SECURITY HUB", 66, 320);
+      targetContext.textAlign = "right";
+      targetContext.fillText("ESCAPE AIRLOCK", WIDTH - 66, 320);
+      targetContext.restore();
     }
 
-    function drawRoomWalls(state) {
+    function drawRoomWalls(targetContext, state) {
       const reactorZone = state.currentLevelId === 4;
       const finalEscapeZone = state.currentLevelId === 5;
-      const wall = context.createLinearGradient(0, 0, WIDTH, HEIGHT);
+      const wall = targetContext.createLinearGradient(0, 0, WIDTH, HEIGHT);
       wall.addColorStop(0, finalEscapeZone ? "#302840" : reactorZone ? "#3d2c2b" : "#26394e");
       wall.addColorStop(0.5, finalEscapeZone ? "#151c30" : reactorZone ? "#211a20" : "#15243a");
       wall.addColorStop(1, finalEscapeZone ? "#3a253c" : reactorZone ? "#493027" : "#302747");
-      context.fillStyle = wall;
-      context.fillRect(0, 0, WIDTH, ROOM_WALL);
-      context.fillRect(0, HEIGHT - ROOM_WALL, WIDTH, ROOM_WALL);
-      context.fillRect(0, 0, ROOM_WALL, HEIGHT);
-      context.fillRect(WIDTH - ROOM_WALL, 0, ROOM_WALL, HEIGHT);
+      targetContext.fillStyle = wall;
+      targetContext.fillRect(0, 0, WIDTH, ROOM_WALL);
+      targetContext.fillRect(0, HEIGHT - ROOM_WALL, WIDTH, ROOM_WALL);
+      targetContext.fillRect(0, 0, ROOM_WALL, HEIGHT);
+      targetContext.fillRect(WIDTH - ROOM_WALL, 0, ROOM_WALL, HEIGHT);
 
-      context.strokeStyle = "rgba(128, 218, 232, 0.45)";
-      context.lineWidth = 2;
-      context.strokeRect(ROOM_WALL, ROOM_WALL, WIDTH - ROOM_WALL * 2, HEIGHT - ROOM_WALL * 2);
-      context.strokeStyle = "rgba(133, 152, 200, 0.24)";
-      context.lineWidth = 1;
-      context.strokeRect(8, 8, WIDTH - 16, HEIGHT - 16);
+      targetContext.strokeStyle = "rgba(128, 218, 232, 0.45)";
+      targetContext.lineWidth = 2;
+      targetContext.strokeRect(ROOM_WALL, ROOM_WALL, WIDTH - ROOM_WALL * 2, HEIGHT - ROOM_WALL * 2);
+      targetContext.strokeStyle = "rgba(133, 152, 200, 0.24)";
+      targetContext.lineWidth = 1;
+      targetContext.strokeRect(8, 8, WIDTH - 16, HEIGHT - 16);
 
       // Reinforced wall panels and observation windows.
       for (let index = 0; index < 6; index += 1) {
         const panelX = 90 + index * 220;
-        context.fillStyle = index % 2 === 0 ? "rgba(68, 153, 185, 0.17)" : "rgba(140, 103, 207, 0.17)";
-        context.fillRect(panelX, 5, 144, 24);
-        context.fillStyle = "rgba(7, 15, 28, 0.74)";
-        context.fillRect(panelX + 4, 8, 136, 18);
-        context.fillStyle = index % 2 === 0 ? "rgba(94, 226, 238, 0.7)" : "rgba(185, 140, 255, 0.7)";
-        context.fillRect(panelX + 8, 12, 3, 10);
-        context.fillStyle = "rgba(150, 191, 212, 0.14)";
-        context.fillRect(panelX + 18, 12, 82, 2);
+        targetContext.fillStyle = index % 2 === 0 ? "rgba(68, 153, 185, 0.17)" : "rgba(140, 103, 207, 0.17)";
+        targetContext.fillRect(panelX, 5, 144, 24);
+        targetContext.fillStyle = "rgba(7, 15, 28, 0.74)";
+        targetContext.fillRect(panelX + 4, 8, 136, 18);
+        targetContext.fillStyle = index % 2 === 0 ? "rgba(94, 226, 238, 0.7)" : "rgba(185, 140, 255, 0.7)";
+        targetContext.fillRect(panelX + 8, 12, 3, 10);
+        targetContext.fillStyle = "rgba(150, 191, 212, 0.14)";
+        targetContext.fillRect(panelX + 18, 12, 82, 2);
       }
 
       for (let y = 92; y < HEIGHT - 92; y += 112) {
-        context.fillStyle = "rgba(6, 14, 27, 0.62)";
-        context.fillRect(5, y, 23, 64);
-        context.fillRect(WIDTH - 28, y, 23, 64);
-        context.fillStyle = "rgba(98, 212, 229, 0.18)";
-        context.fillRect(10, y + 8, 3, 48);
-        context.fillStyle = "rgba(177, 130, 255, 0.18)";
-        context.fillRect(WIDTH - 13, y + 8, 3, 48);
+        targetContext.fillStyle = "rgba(6, 14, 27, 0.62)";
+        targetContext.fillRect(5, y, 23, 64);
+        targetContext.fillRect(WIDTH - 28, y, 23, 64);
+        targetContext.fillStyle = "rgba(98, 212, 229, 0.18)";
+        targetContext.fillRect(10, y + 8, 3, 48);
+        targetContext.fillStyle = "rgba(177, 130, 255, 0.18)";
+        targetContext.fillRect(WIDTH - 13, y + 8, 3, 48);
       }
 
       // Top access hatch with segmented warning lights.
-      context.fillStyle = "#0a1424";
-      context.fillRect(548, 3, 184, 29);
-      context.strokeStyle = "rgba(108, 216, 229, 0.52)";
-      context.strokeRect(552, 6, 176, 23);
+      targetContext.fillStyle = "#0a1424";
+      targetContext.fillRect(548, 3, 184, 29);
+      targetContext.strokeStyle = "rgba(108, 216, 229, 0.52)";
+      targetContext.strokeRect(552, 6, 176, 23);
       for (let index = 0; index < 8; index += 1) {
-        context.fillStyle = index % 2 === 0 ? "rgba(108, 226, 228, 0.7)" : "rgba(174, 122, 255, 0.7)";
-        context.fillRect(568 + index * 20, 11, 8, 3);
+        targetContext.fillStyle = index % 2 === 0 ? "rgba(108, 226, 228, 0.7)" : "rgba(174, 122, 255, 0.7)";
+        targetContext.fillRect(568 + index * 20, 11, 8, 3);
       }
+    }
+
+    function drawStaticBackdrop(targetContext, state) {
+      const securityZone = state.currentLevelId === 3;
+      const reactorZone = state.currentLevelId === 4;
+      const finalEscapeZone = state.currentLevelId === 5;
+      const background = targetContext.createLinearGradient(0, 0, WIDTH, HEIGHT);
+      background.addColorStop(
+        0,
+        finalEscapeZone ? "#161625" : reactorZone ? "#211516" : securityZone ? "#09151d" : "#101d32"
+      );
+      background.addColorStop(
+        0.5,
+        finalEscapeZone ? "#090d18" : reactorZone ? "#0e0b0d" : securityZone ? "#050b13" : "#080f20"
+      );
+      background.addColorStop(
+        1,
+        finalEscapeZone ? "#21121f" : reactorZone ? "#1c1112" : securityZone ? "#10111c" : "#17112c"
+      );
+      targetContext.fillStyle = background;
+      targetContext.fillRect(0, 0, WIDTH, HEIGHT);
+
+      const roomGlow = targetContext.createRadialGradient(640, 360, 40, 640, 360, 720);
+      roomGlow.addColorStop(
+        0,
+        finalEscapeZone
+          ? "rgba(129, 59, 121, 0.19)"
+          : reactorZone ? "rgba(202, 91, 42, 0.18)" : securityZone ? "rgba(37, 112, 91, 0.13)" : "rgba(56, 108, 158, 0.17)"
+      );
+      roomGlow.addColorStop(
+        0.7,
+        finalEscapeZone
+          ? "rgba(72, 35, 91, 0.1)"
+          : reactorZone ? "rgba(115, 44, 30, 0.08)" : securityZone ? "rgba(25, 71, 66, 0.06)" : "rgba(32, 54, 104, 0.08)"
+      );
+      roomGlow.addColorStop(1, "rgba(8, 13, 30, 0)");
+      targetContext.fillStyle = roomGlow;
+      targetContext.fillRect(0, 0, WIDTH, HEIGHT);
+
+      drawFloorAndCorridors(targetContext, state);
+      if (securityZone) {
+        drawSecurityFloorGuides(targetContext);
+      } else if (reactorZone) {
+        drawReactorFloorGuides(targetContext);
+      } else if (finalEscapeZone) {
+        drawFinalEscapeFloorGuides(targetContext);
+      }
+      drawRoomWalls(targetContext, state);
+    }
+
+    function getStaticBackdropCanvas(state) {
+      if (!staticLayerCanvas && typeof document !== "undefined") {
+        staticLayerCanvas = document.createElement("canvas");
+        staticLayerCanvas.width = WIDTH;
+        staticLayerCanvas.height = HEIGHT;
+        staticLayerContext = staticLayerCanvas.getContext("2d");
+      }
+      if (!staticLayerContext) {
+        return null;
+      }
+      if (cachedLevelId !== state.currentLevelId) {
+        staticLayerContext.clearRect(0, 0, WIDTH, HEIGHT);
+        drawStaticBackdrop(staticLayerContext, state);
+        cachedLevelId = state.currentLevelId;
+      }
+      return staticLayerCanvas;
     }
 
     function drawEnergyConduits(state, time) {
@@ -1502,51 +1572,12 @@
     }
 
     function drawLaboratory(state, time) {
-      const securityZone = state.currentLevelId === 3;
-      const reactorZone = state.currentLevelId === 4;
-      const finalEscapeZone = state.currentLevelId === 5;
-      const background = context.createLinearGradient(0, 0, WIDTH, HEIGHT);
-      background.addColorStop(
-        0,
-        finalEscapeZone ? "#161625" : reactorZone ? "#211516" : securityZone ? "#09151d" : "#101d32"
-      );
-      background.addColorStop(
-        0.5,
-        finalEscapeZone ? "#090d18" : reactorZone ? "#0e0b0d" : securityZone ? "#050b13" : "#080f20"
-      );
-      background.addColorStop(
-        1,
-        finalEscapeZone ? "#21121f" : reactorZone ? "#1c1112" : securityZone ? "#10111c" : "#17112c"
-      );
-      context.fillStyle = background;
-      context.fillRect(0, 0, WIDTH, HEIGHT);
-
-      const roomGlow = context.createRadialGradient(640, 360, 40, 640, 360, 720);
-      roomGlow.addColorStop(
-        0,
-        finalEscapeZone
-          ? "rgba(129, 59, 121, 0.19)"
-          : reactorZone ? "rgba(202, 91, 42, 0.18)" : securityZone ? "rgba(37, 112, 91, 0.13)" : "rgba(56, 108, 158, 0.17)"
-      );
-      roomGlow.addColorStop(
-        0.7,
-        finalEscapeZone
-          ? "rgba(72, 35, 91, 0.1)"
-          : reactorZone ? "rgba(115, 44, 30, 0.08)" : securityZone ? "rgba(25, 71, 66, 0.06)" : "rgba(32, 54, 104, 0.08)"
-      );
-      roomGlow.addColorStop(1, "rgba(8, 13, 30, 0)");
-      context.fillStyle = roomGlow;
-      context.fillRect(0, 0, WIDTH, HEIGHT);
-
-      drawFloorAndCorridors(state);
-      if (securityZone) {
-        drawSecurityFloorGuides();
-      } else if (reactorZone) {
-        drawReactorFloorGuides();
-      } else if (finalEscapeZone) {
-        drawFinalEscapeFloorGuides();
+      const staticCanvas = getStaticBackdropCanvas(state);
+      if (staticCanvas) {
+        context.drawImage(staticCanvas, 0, 0);
+      } else {
+        drawStaticBackdrop(context, state);
       }
-      drawRoomWalls(state);
       drawEnergyConduits(state, time);
       drawAmbientEffects(state, time);
       drawEquipment(state, time);
