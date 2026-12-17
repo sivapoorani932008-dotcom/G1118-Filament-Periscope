@@ -571,13 +571,13 @@ kbd {
 
 .pause-level-status span {
   color: #8299ad;
-  font: 8px Consolas, monospace;
+  font: 8px var(--mono);
   letter-spacing: 0.12em;
 }
 
 .pause-level-status strong {
   color: #bcebf0;
-  font: 11px Consolas, monospace;
+  font: 11px var(--mono);
   letter-spacing: 0.04em;
 }
 
@@ -590,7 +590,7 @@ kbd {
 .pause-hint {
   margin: 20px 0 0;
   color: #7d93a7;
-  font: 8px Consolas, monospace;
+  font: 8px var(--mono);
   letter-spacing: 0.1em;
 }
 
@@ -1021,14 +1021,8 @@ kbd {
   pointer-events: none;
 }
 
-body.security-level .play-screen {
-  justify-content: flex-start;
-}
-
-body.reactor-level .play-screen {
-  justify-content: flex-start;
-}
-
+body.security-level .play-screen,
+body.reactor-level .play-screen,
 body.final-escape-level .play-screen {
   justify-content: flex-start;
 }
@@ -1082,7 +1076,7 @@ body.final-escape-level .play-readout {
   align-items: center;
   justify-content: space-between;
   color: #9eb4c6;
-  font: 8px Consolas, monospace;
+  font: 8px var(--mono);
   letter-spacing: 0.08em;
 }
 
@@ -1120,13 +1114,13 @@ body.final-escape-level .play-readout {
 
 .gameplay-stats span {
   color: #8299ad;
-  font: 7px Consolas, monospace;
+  font: 7px var(--mono);
   letter-spacing: 0.08em;
 }
 
 .gameplay-stats strong {
   color: #c9f8ef;
-  font: 10px Consolas, monospace;
+  font: 10px var(--mono);
 }
 
 .health-meter {
@@ -1158,7 +1152,7 @@ body.final-escape-level .play-readout {
 .play-readout .hazard-alert {
   margin: 5px 0;
   color: #ff8b88;
-  font: 8px/1.45 Consolas, monospace;
+  font: 8px/1.45 var(--mono);
   letter-spacing: 0.035em;
   text-shadow: 0 0 8px rgba(255, 67, 91, 0.5);
 }
@@ -1173,18 +1167,23 @@ body.final-escape-level .play-readout {
   border-left: 2px solid rgba(105, 228, 219, 0.72);
   background: rgba(67, 177, 190, 0.08);
   color: #b7eeea;
-  font: 9px/1.5 Consolas, monospace;
+  font: 9px/1.5 var(--mono);
 }
 
 .play-readout .receiver-sequence-status {
   margin: 5px 0;
   color: #ffd18a;
-  font: 8px/1.45 Consolas, monospace;
+  font: 8px/1.45 var(--mono);
   letter-spacing: 0.035em;
 }
 
 .play-readout .receiver-sequence-status:empty {
   display: none;
+}
+
+.play-readout .pause-button kbd {
+  margin-left: auto;
+  font-size: 9px;
 }
 
 .play-readout .back-button {
@@ -1221,7 +1220,7 @@ body.final-escape-level .play-readout {
   background: rgba(37, 173, 165, 0.1);
   box-shadow: inset 0 0 22px rgba(88, 225, 214, 0.08), 0 0 24px rgba(88, 225, 214, 0.08);
   color: #91fff0;
-  font: 10px Consolas, monospace;
+  font: 10px var(--mono);
   letter-spacing: 0.16em;
 }
 
@@ -1232,7 +1231,7 @@ body.final-escape-level .play-readout {
   gap: 12px;
   margin: 14px auto;
   color: #8299ad;
-  font: 9px Consolas, monospace;
+  font: 9px var(--mono);
   letter-spacing: 0.1em;
 }
 
@@ -1500,17 +1499,13 @@ body.reduce-motion.mission-victory .completion-panel h2 {
 
   .play-screen {
     align-items: flex-start;
-    padding: 6px;
+    padding: 8px;
   }
 
   .play-readout {
     width: min(42%, 200px);
     max-height: 100%;
     overflow-y: auto;
-    padding: 8px;
-  }
-
-  .play-screen {
     padding: 8px;
   }
 
