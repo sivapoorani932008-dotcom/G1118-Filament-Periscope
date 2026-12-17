@@ -250,33 +250,41 @@
           </section>
 
           <section class="screen content-screen play-screen" id="play-screen" aria-labelledby="play-title" hidden>
-            <div class="play-readout">
-              <p class="eyebrow"><span class="eyebrow-mark"></span> <span id="play-sector-label">TRAINING SECTOR // 01</span></p>
-              <h2 id="play-title">Level 1 // Training Lab</h2>
-              <p id="play-controls"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move · <kbd>E</kbd> interact · left/right rotate the linked mirror.</p>
-              <div class="gameplay-stats" aria-label="Current level and score">
-                <div><span>CURRENT LEVEL</span><strong id="hud-current-level">LEVEL 01</strong></div>
-                <div><span>SCORE</span><strong id="player-score" aria-live="polite">0</strong></div>
+            <div class="play-readout" id="play-readout">
+              <div class="play-readout-header">
+                <p class="eyebrow"><span class="eyebrow-mark"></span> <span id="play-sector-label">TRAINING SECTOR // 01</span></p>
+                <button class="hud-toggle-button" id="hud-toggle-button" type="button" aria-expanded="true" aria-controls="play-readout-body" title="Collapse or expand HUD">
+                  <span>HUD</span>
+                  <span aria-hidden="true">−</span>
+                </button>
               </div>
+              <h2 id="play-title">Level 1 // Training Lab</h2>
               <div class="suit-status">
                 <div class="suit-status-header"><span>PLAYER HEALTH</span><strong id="player-health">100 HP</strong></div>
                 <div class="health-meter" id="health-meter" role="meter" aria-label="Player health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
                   <span id="health-fill"></span>
                 </div>
               </div>
-              <p class="hazard-alert" id="hazard-alert" aria-live="polite"></p>
-              <p class="level-objective" id="level-objective" aria-live="polite">1/3 // Align the periscope beam to Receiver R-01.</p>
-              <p class="receiver-sequence-status" id="receiver-sequence-status" aria-live="polite"></p>
-              <p class="periscope-hint" id="periscope-hint" aria-live="polite">Approach the Filament Core and press E to interact.</p>
-              <button class="menu-button pause-button" id="pause-button" type="button" aria-label="Pause game">
-                <span class="button-icon" aria-hidden="true">Ⅱ</span>
-                <span>Pause</span>
-                <kbd>ESC</kbd>
-              </button>
-              <button class="menu-button back-button" data-back-to-menu type="button">
-                <span class="button-icon" aria-hidden="true">←</span>
-                <span>Return to menu</span>
-              </button>
+              <div class="play-readout-body" id="play-readout-body">
+                <p id="play-controls"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move · <kbd>E</kbd> interact · left/right rotate the linked mirror.</p>
+                <div class="gameplay-stats" aria-label="Current level and score">
+                  <div><span>CURRENT LEVEL</span><strong id="hud-current-level">LEVEL 01</strong></div>
+                  <div><span>SCORE</span><strong id="player-score" aria-live="polite">0</strong></div>
+                </div>
+                <p class="hazard-alert" id="hazard-alert" aria-live="polite"></p>
+                <p class="level-objective" id="level-objective" aria-live="polite">1/3 // Align the periscope beam to Receiver R-01.</p>
+                <p class="receiver-sequence-status" id="receiver-sequence-status" aria-live="polite"></p>
+                <p class="periscope-hint" id="periscope-hint" aria-live="polite">Approach the Filament Core and press E to interact.</p>
+                <button class="menu-button pause-button" id="pause-button" type="button" aria-label="Pause game">
+                  <span class="button-icon" aria-hidden="true">Ⅱ</span>
+                  <span>Pause</span>
+                  <kbd>ESC</kbd>
+                </button>
+                <button class="menu-button back-button" data-back-to-menu type="button">
+                  <span class="button-icon" aria-hidden="true">←</span>
+                  <span>Return to menu</span>
+                </button>
+              </div>
             </div>
           </section>
 

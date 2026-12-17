@@ -125,6 +125,8 @@ const periscope = {
 const rotationKeys = new Set();
 let movementSoundTimer = 0;
 let rotationSoundTimer = 0;
+const playReadout = document.getElementById("play-readout");
+const hudToggleButton = document.getElementById("hud-toggle-button");
 const periscopeHint = document.getElementById("periscope-hint");
 const playerHealthLabel = document.getElementById("player-health");
 const healthMeter = document.getElementById("health-meter");
@@ -1503,6 +1505,17 @@ document.getElementById("credits-button").addEventListener("click", () => showSc
 document.getElementById("settings-button").addEventListener("click", () => showScreen("settings"));
 retryLevelButton.addEventListener("click", restartCurrentLevel);
 restartLevelButton.addEventListener("click", restartCurrentLevel);
+if (hudToggleButton && playReadout) {
+  hudToggleButton.addEventListener("click", () => {
+    const collapsed = playReadout.classList.toggle("is-collapsed");
+    hudToggleButton.setAttribute("aria-expanded", String(!collapsed));
+    const iconSpan = hudToggleButton.querySelector("span[aria-hidden='true']");
+    if (iconSpan) {
+      iconSpan.textContent = collapsed ? "+" : "−";
+    }
+  });
+}
+
 document.getElementById("pause-button").addEventListener("click", pauseGame);
 document.getElementById("resume-game-button").addEventListener("click", resumeGame);
 document.getElementById("pause-restart-button").addEventListener("click", restartCurrentLevel);
