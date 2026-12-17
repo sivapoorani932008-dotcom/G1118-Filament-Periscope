@@ -573,7 +573,8 @@ function drawEnergySwitches(time) {
     context.fillText(label, x, y + 18);
     context.fillStyle = active ? color : "rgba(139, 164, 184, 0.8)";
     context.font = "7px Consolas, monospace";
-    context.fillText(`LINK ${door.linkId}`, x, y + 26);
+    const linkLabel = door ? door.linkId : "NONE";
+    context.fillText(`LINK ${linkLabel}`, x, y + 26);
 
     if (isNearby) {
       const isLockedEastGate = isReceiverGateLocked(energySwitch);
@@ -2142,14 +2143,14 @@ function updatePeriscope(deltaSeconds) {
   }
 }
 
-function resetReactorSwitchSequence() {
-  const completedSwitches = reactorSwitchIndex;
-  reactorSwitchIndex = 0;
-  reactorSequenceTimer = 0;
-  reactorShutdown = false;
+/**
+ * Resets a timed ordered switch sequence while preserving previously opened
+ * bulkhead routes so the player is not softlocked behind closed gates.
+ */
+function resetSwitchSequence(completedCount) {
   for (let index = 0; index < energySwitches.length; index += 1) {
     const energySwitch = energySwitches[index];
-    energySwitch.active = index < completedSwitches;
+    energySwitch.active = index < completedCount;
     const door = getDoorForSwitch(energySwitch);
     if (door) {
       door.targetOpen = energySwitch.active;
@@ -2157,17 +2158,22 @@ function resetReactorSwitchSequence() {
   }
 }
 
-function updateReactorReceivers(deltaSeconds) {
+/**
+ * Updates sequential receiver charging for multi-receiver sectors (Levels 4 and 5).
+ * @returns {number} Updated target receiver index
+ */
+function updateOrderedReceivers(deltaSeconds, receiverIndex, options) {
   const beamEnd = periscope.active
     ? getBeamEndpoint(normalizeAngle(periscope.mirrorAngle * 2))
     : null;
-  const targetReceiver = activeReceivers[reactorReceiverIndex];
+  const targetReceiver = activeReceivers[receiverIndex];
   for (const receiver of activeReceivers) {
     receiver.illuminated = Boolean(
       targetReceiver && beamEnd && beamEnd.hitObject === receiver && receiver === targetReceiver
     );
   }
 
+  let nextIndex = receiverIndex;
   if (targetReceiver) {
     targetReceiver.charge = targetReceiver.illuminated
       ? Math.min(targetReceiver.chargeTime, targetReceiver.charge + deltaSeconds)
@@ -2175,50 +2181,46 @@ function updateReactorReceivers(deltaSeconds) {
     if (targetReceiver.charge >= targetReceiver.chargeTime) {
       targetReceiver.charged = true;
       awardPuzzleBonus(targetReceiver.id);
-      reactorReceiverIndex += 1;
-      const nextReceiver = activeReceivers[reactorReceiverIndex];
+      nextIndex += 1;
+      const nextReceiver = activeReceivers[nextIndex];
       periscope.feedback = nextReceiver
-        ? `${targetReceiver.label} CHARGED // NEXT ${nextReceiver.label}`
-        : "ALL RECEIVERS CHARGED // TIMED SWITCH SEQUENCE READY";
+        ? `${targetReceiver.label} ${options.stepVerb} // NEXT ${nextReceiver.label}`
+        : options.completeMessage;
       periscope.feedbackTimer = 2.5;
       setPeriscopeHint(periscope.feedback);
     }
   }
 
   const chargedCount = activeReceivers.filter((receiver) => receiver.charged).length;
-  receiverSequenceStatus.textContent = `RECEIVERS // ${chargedCount}/${activeReceivers.length} CHARGED`;
+  receiverSequenceStatus.textContent =
+    `${options.statusPrefix} // ${chargedCount}/${activeReceivers.length} ${options.statusVerb}`;
+  return nextIndex;
+}
+
+function resetReactorSwitchSequence() {
+  const completedSwitches = reactorSwitchIndex;
+  reactorSwitchIndex = 0;
+  reactorSequenceTimer = 0;
+  reactorShutdown = false;
+  resetSwitchSequence(completedSwitches);
+}
+
+function updateReactorReceivers(deltaSeconds) {
+  reactorReceiverIndex = updateOrderedReceivers(deltaSeconds, reactorReceiverIndex, {
+    stepVerb: "CHARGED",
+    completeMessage: "ALL RECEIVERS CHARGED // TIMED SWITCH SEQUENCE READY",
+    statusPrefix: "RECEIVERS",
+    statusVerb: "CHARGED"
+  });
 }
 
 function updateFinalReceivers(deltaSeconds) {
-  const beamEnd = periscope.active
-    ? getBeamEndpoint(normalizeAngle(periscope.mirrorAngle * 2))
-    : null;
-  const targetReceiver = activeReceivers[finalReceiverIndex];
-  for (const receiver of activeReceivers) {
-    receiver.illuminated = Boolean(
-      targetReceiver && beamEnd && beamEnd.hitObject === receiver && receiver === targetReceiver
-    );
-  }
-
-  if (targetReceiver) {
-    targetReceiver.charge = targetReceiver.illuminated
-      ? Math.min(targetReceiver.chargeTime, targetReceiver.charge + deltaSeconds)
-      : Math.max(0, targetReceiver.charge - deltaSeconds * 0.8);
-    if (targetReceiver.charge >= targetReceiver.chargeTime) {
-      targetReceiver.charged = true;
-      awardPuzzleBonus(targetReceiver.id);
-      finalReceiverIndex += 1;
-      const nextReceiver = activeReceivers[finalReceiverIndex];
-      periscope.feedback = nextReceiver
-        ? `${targetReceiver.label} LOCKED // NEXT ${nextReceiver.label}`
-        : "ALL THREE RELAYS SYNCHRONIZED // ESCAPE ROUTE READY";
-      periscope.feedbackTimer = 2.5;
-      setPeriscopeHint(periscope.feedback);
-    }
-  }
-
-  const chargedCount = activeReceivers.filter((receiver) => receiver.charged).length;
-  receiverSequenceStatus.textContent = `RELAY ARRAY // ${chargedCount}/${activeReceivers.length} SYNCHRONIZED`;
+  finalReceiverIndex = updateOrderedReceivers(deltaSeconds, finalReceiverIndex, {
+    stepVerb: "LOCKED",
+    completeMessage: "ALL THREE RELAYS SYNCHRONIZED // ESCAPE ROUTE READY",
+    statusPrefix: "RELAY ARRAY",
+    statusVerb: "SYNCHRONIZED"
+  });
 }
 
 function resetFinalSwitchSequence() {
@@ -2226,14 +2228,7 @@ function resetFinalSwitchSequence() {
   finalSwitchIndex = 1;
   finalSequenceTimer = 0;
   finalReactorShutdown = false;
-  for (let index = 0; index < energySwitches.length; index += 1) {
-    const energySwitch = energySwitches[index];
-    energySwitch.active = index < previouslyActivated;
-    const door = getDoorForSwitch(energySwitch);
-    if (door) {
-      door.targetOpen = energySwitch.active;
-    }
-  }
+  resetSwitchSequence(previouslyActivated);
 }
 
 function updateTrainingLevel(deltaSeconds) {
@@ -2561,6 +2556,9 @@ function interactWithSwitch(energySwitch) {
   }
 
   const door = getDoorForSwitch(energySwitch);
+  if (!door) {
+    throw new Error(`Switch ${energySwitch.id} is missing its linked door.`);
+  }
   energySwitch.active = !energySwitch.active;
   playSound("switch");
   if (energySwitch.active) {
