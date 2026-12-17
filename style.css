@@ -1459,6 +1459,16 @@ body.mission-victory .completion-stamp {
   box-shadow: 0 0 8px rgba(131, 219, 169, 0.8);
 }
 
+.status-dot[data-state="warning"] {
+  background: #ffe08a;
+  box-shadow: 0 0 8px rgba(255, 224, 138, 0.8);
+}
+
+.status-dot[data-state="critical"] {
+  background: #ff6b80;
+  box-shadow: 0 0 8px rgba(255, 107, 128, 0.9);
+}
+
 @keyframes button-pulse {
   0%, 100% {
     box-shadow: 0 0 20px rgba(75, 204, 222, 0.1), inset 0 0 14px rgba(94, 218, 226, 0.06);

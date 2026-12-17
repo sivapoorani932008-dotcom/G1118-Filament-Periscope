@@ -154,6 +154,13 @@ const gameOverDescription = document.getElementById("game-over-description");
 const gameOverScore = document.getElementById("game-over-score");
 const completionScore = document.getElementById("completion-score");
 const receiverSequenceStatus = document.getElementById("receiver-sequence-status");
+const statusDot = document.getElementById("status-dot");
+const statusContainmentText = document.getElementById("status-containment-text");
+const statusModeValue = document.getElementById("status-mode-value");
+const statusTimerValue = document.getElementById("status-timer-value");
+let lastStatusSecond = -1;
+let lastStatusContainment = "";
+let lastStatusMode = "";
 
 document.body.classList.toggle("reduce-motion", reduceMotion);
 document.body.classList.toggle("touch-controls-enabled", touchControlsEnabled);
@@ -283,6 +290,52 @@ function completeCurrentLevel() {
   showScreen("completed");
 }
 
+function formatDuration(totalSeconds) {
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  return [hours, minutes, seconds]
+    .map((value) => String(value).padStart(2, "0"))
+    .join(":");
+}
+
+function updateStatusBar() {
+  const isSectorActive = activeScreen === "play" || activeScreen === "completed" || activeScreen === "gameOver";
+  const modeText = isSectorActive ? String(currentLevelId).padStart(2, "0") : "00";
+  if (statusModeValue && modeText !== lastStatusMode) {
+    statusModeValue.textContent = modeText;
+    lastStatusMode = modeText;
+  }
+
+  const elapsedSeconds = isSectorActive ? Math.floor(worldTime / 1000) : 0;
+  if (statusTimerValue && elapsedSeconds !== lastStatusSecond) {
+    statusTimerValue.textContent = formatDuration(elapsedSeconds);
+    lastStatusSecond = elapsedSeconds;
+  }
+
+  let containmentState = "stable";
+  let containmentLabel = "CONTAINMENT STABLE";
+  if (activeScreen === "play") {
+    const alertActive = securitySentries.some((sentry) => sentry.detecting);
+    if (player.health <= 35 || alertActive) {
+      containmentState = "critical";
+      containmentLabel = alertActive ? "SECURITY ALERT" : "SUIT CRITICAL";
+    } else if (player.health <= 65) {
+      containmentState = "warning";
+      containmentLabel = "CONTAINMENT CAUTION";
+    }
+  }
+  if (containmentLabel !== lastStatusContainment) {
+    if (statusContainmentText) {
+      statusContainmentText.textContent = containmentLabel;
+    }
+    if (statusDot) {
+      statusDot.dataset.state = containmentState;
+    }
+    lastStatusContainment = containmentLabel;
+  }
+}
+
 function showScreen(name) {
   paused = false;
   pauseScreen.hidden = true;
@@ -303,6 +356,7 @@ function showScreen(name) {
   for (const [screenName, element] of Object.entries(screens)) {
     element.hidden = screenName !== name;
   }
+  updateStatusBar();
 }
 
 function pauseGame() {
@@ -1360,6 +1414,7 @@ function gameLoop(timestamp) {
     updateThreats(deltaSeconds);
     updatePeriscope(deltaSeconds);
     updateTrainingLevel(deltaSeconds);
+    updateStatusBar();
     render(animationTime);
     previousRenderTime = timestamp;
   } else {
