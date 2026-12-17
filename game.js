@@ -123,8 +123,12 @@ const periscope = {
   enabled: true
 };
 const rotationKeys = new Set();
+let fineAimActive = false;
 let movementSoundTimer = 0;
 let rotationSoundTimer = 0;
+const defaultTouchControls =
+  window.matchMedia("(pointer: coarse)").matches || (navigator.maxTouchPoints || 0) > 0;
+let touchControlsEnabled = GameStorage.getBoolean("g1118.touch-controls", defaultTouchControls);
 const playReadout = document.getElementById("play-readout");
 const hudToggleButton = document.getElementById("hud-toggle-button");
 const periscopeHint = document.getElementById("periscope-hint");
@@ -152,6 +156,7 @@ const completionScore = document.getElementById("completion-score");
 const receiverSequenceStatus = document.getElementById("receiver-sequence-status");
 
 document.body.classList.toggle("reduce-motion", reduceMotion);
+document.body.classList.toggle("touch-controls-enabled", touchControlsEnabled);
 
 // Keep particle positions deterministic so the lab ambience feels calm and consistent.
 const particles = Array.from({ length: 64 }, (_, index) => ({
@@ -286,7 +291,7 @@ function showScreen(name) {
     periscope.feedbackTimer = 0;
   }
   if (name !== "play") {
-    document.body.classList.remove("security-level", "reactor-level", "final-escape-level");
+    document.body.classList.remove("security-level", "reactor-level", "final-escape-level", "periscope-linked");
   }
   if (name !== "completed") {
     document.body.classList.remove("mission-victory");
@@ -294,6 +299,7 @@ function showScreen(name) {
   activeScreen = name;
   pressedKeys.clear();
   rotationKeys.clear();
+  fineAimActive = false;
   for (const [screenName, element] of Object.entries(screens)) {
     element.hidden = screenName !== name;
   }
@@ -306,6 +312,8 @@ function pauseGame() {
   paused = true;
   pressedKeys.clear();
   rotationKeys.clear();
+  fineAimActive = false;
+  document.body.classList.remove("periscope-linked");
   document.getElementById("pause-level-label").textContent = playTitle.textContent.toUpperCase();
   pauseScreen.hidden = false;
   document.getElementById("resume-game-button").focus();
@@ -317,6 +325,7 @@ function resumeGame() {
   }
   paused = false;
   pauseScreen.hidden = true;
+  document.body.classList.toggle("periscope-linked", activeScreen === "play" && periscope.active);
   document.getElementById("pause-button").focus();
 }
 
@@ -706,7 +715,8 @@ function updatePeriscope(deltaSeconds) {
   if (periscope.active) {
     const rotationDirection =
       Number(rotationKeys.has("ArrowRight")) - Number(rotationKeys.has("ArrowLeft"));
-    const targetVelocity = rotationDirection * 1.8;
+    const aimScale = fineAimActive ? 0.45 : 1;
+    const targetVelocity = rotationDirection * 1.8 * aimScale;
     const easing = 1 - Math.exp(-deltaSeconds * 12);
     periscope.rotationVelocity += (targetVelocity - periscope.rotationVelocity) * easing;
     if (rotationDirection === 0 && Math.abs(periscope.rotationVelocity) < 0.002) {
@@ -727,6 +737,7 @@ function updatePeriscope(deltaSeconds) {
   } else {
     rotationSoundTimer = 0;
   }
+  document.body.classList.toggle("periscope-linked", activeScreen === "play" && periscope.active && !paused);
 
   if (periscope.feedbackTimer > 0) {
     periscope.feedbackTimer = Math.max(0, periscope.feedbackTimer - deltaSeconds);
@@ -1541,12 +1552,55 @@ motionSetting.addEventListener("change", (event) => {
   document.body.classList.toggle("reduce-motion", reduceMotion);
 });
 
+const touchControlsSetting = document.getElementById("touch-controls-setting");
+if (touchControlsSetting) {
+  touchControlsSetting.checked = touchControlsEnabled;
+  touchControlsSetting.addEventListener("change", (event) => {
+    touchControlsEnabled = event.currentTarget.checked;
+    GameStorage.setItem("g1118.touch-controls", touchControlsEnabled);
+    document.body.classList.toggle("touch-controls-enabled", touchControlsEnabled);
+  });
+}
+
+function bindHoldControl(button, targetSet, keyName) {
+  const release = () => {
+    targetSet.delete(keyName);
+    button.classList.remove("is-pressed");
+  };
+  button.addEventListener("pointerdown", (event) => {
+    event.preventDefault();
+    if (activeScreen === "play" && !paused) {
+      targetSet.add(keyName);
+      button.classList.add("is-pressed");
+    }
+  });
+  button.addEventListener("pointerup", release);
+  button.addEventListener("pointercancel", release);
+  button.addEventListener("pointerleave", release);
+}
+
+for (const button of document.querySelectorAll("[data-touch-key]")) {
+  bindHoldControl(button, pressedKeys, button.dataset.touchKey);
+}
+for (const button of document.querySelectorAll("[data-touch-rotate]")) {
+  bindHoldControl(button, rotationKeys, button.dataset.touchRotate);
+}
+const touchInteractButton = document.getElementById("touch-interact-button");
+if (touchInteractButton) {
+  touchInteractButton.addEventListener("pointerdown", (event) => {
+    event.preventDefault();
+    if (activeScreen === "play" && !paused) {
+      interactWithNearbyTarget();
+    }
+  });
+}
+
 updateLevelSelectAvailability();
 updateScoreDisplay();
 
 // E toggles nearby interaction; arrows rotate while linked, and held movement keys remain smooth.
 document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape") {
+  if (event.key === "Escape" || (event.key.toLowerCase() === "p" && !event.repeat && activeScreen === "play")) {
     if (activeScreen === "play") {
       event.preventDefault();
       if (paused) {
@@ -1556,10 +1610,14 @@ document.addEventListener("keydown", (event) => {
       }
       return;
     }
-    if (activeScreen !== "menu") {
+    if (activeScreen !== "menu" && event.key === "Escape") {
       showScreen("menu");
       return;
     }
+  }
+
+  if (event.key === "Shift") {
+    fineAimActive = true;
   }
 
   if (activeScreen === "menu" && event.key === "Enter") {
@@ -1600,6 +1658,9 @@ document.addEventListener("keydown", (event) => {
 });
 
 document.addEventListener("keyup", (event) => {
+  if (event.key === "Shift") {
+    fineAimActive = false;
+  }
   const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
   pressedKeys.delete(key);
   rotationKeys.delete(key);
@@ -1608,6 +1669,10 @@ document.addEventListener("keyup", (event) => {
 window.addEventListener("blur", () => {
   pressedKeys.clear();
   rotationKeys.clear();
+  fineAimActive = false;
+  for (const button of document.querySelectorAll(".touch-button.is-pressed")) {
+    button.classList.remove("is-pressed");
+  }
 });
 const minimumLoadingDuration = 900;
 window.setTimeout(() => {
